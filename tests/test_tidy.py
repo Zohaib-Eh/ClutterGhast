@@ -59,3 +59,16 @@ def test_token_single_use(demo):
 
 def test_undo_with_nothing_to_undo(demo):
     assert tidy.undo(str(demo))["restored"] == 0
+
+
+def test_demo_folder_is_really_messy(tmp_path):
+    import cv2
+    d = tidy.make_demo(str(tmp_path / "demo"))
+    names = [n for n in os.listdir(d) if not n.startswith(".")]
+    assert len(names) >= 35
+    buckets = {tidy._bucket(n) for n in names}
+    assert buckets == {"Images", "Docs", "Archives", "Code", "Other"}
+    pics = [n for n in names if n.endswith((".png", ".jpg"))]
+    assert pics and all(cv2.imread(os.path.join(d, n)) is not None for n in pics)   # real thumbnails
+    p = tidy.preview(d)
+    assert len(p["moves"]) == len(names)

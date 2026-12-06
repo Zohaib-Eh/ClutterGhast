@@ -13,7 +13,7 @@ def test_second_empty_tidy_keeps_undo_log(tmp_path):
     d = tidy.make_demo(str(tmp_path / "demo"))
     tidy.apply(d, tidy.preview(d)["token"])
     assert tidy.apply(d, tidy.preview(d)["token"])["moved"] == 0
-    assert tidy.undo(d)["restored"] == 10
+    assert tidy.undo(d)["restored"] == len(tidy.DEMO_FILES)
 
 
 def test_make_demo_never_marks_a_real_folder(tmp_path):

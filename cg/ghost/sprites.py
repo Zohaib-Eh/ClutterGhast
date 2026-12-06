@@ -9,6 +9,54 @@ from cg.config import DATA, ROOT
 
 CACHE = os.path.join(DATA, "cache")
 FRAMES = ("idle", "attack", "hit", "faint")
+ANIMS = FRAMES + ("drag",)
+BUNDLE = os.path.join(ROOT, "static", "ghosts")     # the Manus asset pack, shipped offline
+
+
+def _strip(path):
+    """A 2-frame 128x64 animation strip -> [QImage, QImage]."""
+    img = QImage(path)
+    if img.isNull():
+        return None
+    w = img.width() // 2
+    return [img.copy(0, 0, w, img.height()), img.copy(w, 0, w, img.height())]
+
+
+def load_species(species):
+    """Bundled animations for a species: {idle, attack, hit, faint, drag: [2 frames]} or None."""
+    s = str(species or "").strip().lower()
+    if not s.isalnum():
+        return None
+    out = {}
+    for a in ANIMS:
+        p = os.path.join(BUNDLE, "animations", f"{s}-{a}.png")
+        fr = _strip(p) if os.path.exists(p) else None
+        if not fr:
+            return None
+        out[a] = fr
+    return out
+
+
+def sheet_to_anims(frames):
+    """A 4-frame battle sheet -> the same shape as load_species (one frame each; drag reuses attack)."""
+    d = {a: [f] for a, f in zip(FRAMES, frames)}
+    d["drag"] = d["attack"]
+    return d
+
+
+def bundled_cry(species):
+    s = str(species or "").strip().lower()
+    p = os.path.join(BUNDLE, "cries", f"{s}.mp3")
+    return p if s.isalnum() and os.path.exists(p) else None
+
+
+def fx_frames(name):
+    """fx/evolve.png, fx/lostsoul.png: 8 square frames in a row."""
+    img = QImage(os.path.join(BUNDLE, "fx", f"{name}.png"))
+    if img.isNull():
+        return []
+    h = img.height()
+    return [img.copy(i * h, 0, h, h) for i in range(img.width() // h)]
 
 
 def load_sheet(path, fw, fh):

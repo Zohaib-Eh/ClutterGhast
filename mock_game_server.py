@@ -5,56 +5,36 @@
 """
 import copy
 import datetime as dt
-import math
+import json
 import os
-import struct
-import wave
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 
-from cg import art
-
 SECRET = os.environ.get("HD_SECRET", "dev-secret")
 CAP = 1000
 KINDS = {"clean_minutes", "cleanse", "streak", "focus"}
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "mock_assets")
 
-SPECIES = {  # species: (name, type, body colour per stage, glow, cry pitch)
-    "wisp": ("Wispy", "spirit", {1: (238, 241, 255), 2: (200, 255, 236)}, (45, 226, 197), 660),
-    "shade": ("Grumbleshade", "shadow", {1: (150, 130, 220), 2: (110, 80, 200)}, (180, 120, 255), 220),
-    "lantern": ("Mosslantern", "nature", {1: (170, 255, 190), 2: (125, 255, 176)}, (125, 255, 176), 440),
-    "moth": ("Hollowmoth", "lost soul", {1: (255, 236, 200), 2: (255, 210, 160)}, (255, 220, 120), 880),
-}
-
-
-def _make_assets():
-    os.makedirs(ASSETS, exist_ok=True)
-    for sp, (_, _, bodies, glow, pitch) in SPECIES.items():
-        for stage, body in bodies.items():
-            p = os.path.join(ASSETS, f"{sp}_{stage}.png")
-            if not os.path.exists(p):
-                art.save_png(p, art.sheet(body=body, glow=glow, size=64))
-        p = os.path.join(ASSETS, f"{sp}.wav")
-        if not os.path.exists(p):
-            rate, n = 22050, int(22050 * 0.6)
-            with wave.open(p, "wb") as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
-                w.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * (pitch + 300 * i / n) * i / rate)
-                                                               * (1 - i / n))) for i in range(n)))
+BUNDLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "ghosts")
+with open(os.path.join(BUNDLE, "sprites", "meta.json"), encoding="utf-8") as f:
+    META = json.load(f)
+LINES = {}                                   # line -> [stage1, stage2, stage3 species]
+for _sp, _m in sorted(META.items(), key=lambda kv: kv[1]["stage"]):
+    LINES.setdefault(_m["line"], []).append(_sp)
+TYPES = {"shade": "shadow", "banshee": "sound", "wisp": "light", "polter": "poltergeist"}
 
 
 def _ghost(gid, sp):
-    name, typ = SPECIES[sp][:2]
-    return {"id": gid, "name": name, "species": sp, "type": typ, "stage": 1, "level": 1, "xp": 0,
-            "stat_bonuses": {"hp": 0, "atk": 0, "def": 0}}
+    line = META[sp]["line"]
+    return {"id": gid, "name": sp.title(), "species": sp, "line": line, "type": TYPES[line.split("_")[0]],
+            "stage": META[sp]["stage"], "level": 1, "xp": 0, "stat_bonuses": {"hp": 0, "atk": 0, "def": 0}}
 
 
 def reset():
     STATE.clear()
     STATE.update({
         "players": {"DEMO01": {"name": "Demo Player", "points": 0, "bonded": "g1", "roster": ["g1", "g2", "g3"]}},
-        "ghosts": {"g1": _ghost("g1", "wisp"), "g2": _ghost("g2", "shade"), "g3": _ghost("g3", "lantern")},
+        "ghosts": {"g1": _ghost("g1", "nib"), "g2": _ghost("g2", "glim"), "g3": _ghost("g3", "kettle")},
         "codes": {"000000": "DEMO01"},
         "seen": set(), "today": {}, "day": dt.date.today(), "unlocked": set(), "log": [],
     })
@@ -62,9 +42,8 @@ def reset():
 
 STATE = {}
 reset()
-_make_assets()
 app = FastAPI(title="Mock Ghost Duel")
-app.mount("/static", StaticFiles(directory=ASSETS), name="static")
+app.mount("/ghosts", StaticFiles(directory=BUNDLE), name="ghosts")
 
 
 def _auth(secret):
@@ -74,8 +53,9 @@ def _auth(secret):
 
 def _public(g, req):
     base = str(req.base_url).rstrip("/")
-    return {**copy.deepcopy(g), "sprite_url": f"{base}/static/{g['species']}_{g['stage']}.png",
-            "cry_url": f"{base}/static/{g['species']}.wav"}
+    out = {k: v for k, v in copy.deepcopy(g).items() if k != "line"}
+    return {**out, "sprite_url": f"{base}/ghosts/sprites/{g['species']}.png",
+            "cry_url": f"{base}/ghosts/cries/{g['species']}.mp3"}
 
 
 @app.post("/api/link")
@@ -110,11 +90,14 @@ def points(body: dict, req: Request, x_hd_secret: str = Header(None)):
     g = STATE["ghosts"][p["bonded"]]
     g["xp"] += body["points"]
     g["level"] = 1 + g["xp"] // 100
-    g["stage"] = 2 if g["level"] >= 3 else 1
+    stage = 3 if g["level"] >= 6 else 2 if g["level"] >= 3 else 1   # evolve along the line
+    if stage > g["stage"]:
+        g["stage"], g["species"] = stage, LINES[g["line"]][stage - 1]
+        g["name"] = g["species"].title()
     unlocked = []
     if body["kind"] == "cleanse" and pid not in STATE["unlocked"]:
         STATE["unlocked"].add(pid)
-        STATE["ghosts"]["g4"] = _ghost("g4", "moth")
+        STATE["ghosts"]["g4"] = _ghost("g4", "fluff")
         p["roster"].append("g4")
         u = _public(STATE["ghosts"]["g4"], req)
         unlocked.append({k: u[k] for k in ("species", "name", "type", "sprite_url", "cry_url")})

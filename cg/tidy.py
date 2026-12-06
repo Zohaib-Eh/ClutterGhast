@@ -97,17 +97,61 @@ def undo(d):
     return {"restored": n}
 
 
+DEMO_FILES = [
+    # Images
+    "IMG_20261203_224510.jpg", "IMG_20261203_224511.jpg", "Screenshot 2026-12-06 093012.png",
+    "Screenshot 2026-12-06 093015.png", "Screenshot (47).png", "meme (3).jpg", "meme (3) (1).jpg",
+    "holiday final.png", "profile pic NEW.png", "desk before.jpg", "whiteboard.jpg", "cat.png",
+    # Docs
+    "notes.txt", "notes (1).txt", "notes final FINAL.txt", "TODO!!!.md", "invoice_0423.pdf",
+    "invoice_0423 (1).pdf", "CV_v7_actually_final.docx", "budget 2026.xlsx", "meeting notes copy.docx",
+    "hackathon pitch draft.pptx", "receipts.csv", "lecture 5 slides.pdf", "read me later.txt",
+    # Archives
+    "backup.zip", "backup (2).zip", "old project.zip", "photos_export.7z",
+    # Code
+    "script.py", "script_old.py", "test2.py", "index.html", "styles copy.css", "data.json", "untitled.ipynb",
+    # Other
+    "setup.exe", "mystery.bin", "Untitled", "download (4)", "temp.tmp", "song.mp3",
+]
+
+
+def _demo_image(path, seed):
+    """A small, colourful, believable 'photo' so Explorer shows real thumbnails."""
+    import cv2
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    img = np.zeros((180, 240, 3), np.uint8)
+    img[:] = rng.integers(40, 200, 3)
+    for _ in range(int(rng.integers(4, 10))):
+        c = tuple(int(v) for v in rng.integers(0, 255, 3))
+        x, y = int(rng.integers(0, 220)), int(rng.integers(0, 160))
+        if rng.random() < 0.5:
+            cv2.circle(img, (x, y), int(rng.integers(10, 50)), c, -1)
+        else:
+            cv2.rectangle(img, (x, y), (x + int(rng.integers(20, 90)), y + int(rng.integers(15, 60))), c, -1)
+    cv2.putText(img, os.path.splitext(os.path.basename(path))[0][:14], (8, 170),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
+    cv2.imwrite(path, img)
+
+
 def make_demo(d):
-    """Create the demo folder with marker + a messy pile of files (for the stage)."""
+    """Create the demo folder with marker + a really messy pile of files (for the stage)."""
     d = os.path.abspath(os.path.expanduser(d))
     if os.path.isdir(d) and os.listdir(d) and not os.path.exists(os.path.join(d, MARKER)):
         return d                                   # a real folder: never mark it ourselves
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, MARKER), "a").close()
-    for n in ("holiday.png", "meme (3).jpg", "notes final FINAL.txt", "invoice.pdf", "budget.xlsx",
-              "script.py", "backup.zip", "screenshot 2026-12-06.png", "todo.md", "mystery.bin"):
+    for i, n in enumerate(DEMO_FILES):
         p = os.path.join(d, n)
-        if not os.path.exists(p):
-            with open(p, "w") as f:
-                f.write("clutterghast demo file\n")
+        if os.path.exists(p) or os.path.exists(os.path.join(d, _bucket(n), n)):
+            continue                               # already there, loose or sorted
+        if n.lower().endswith((".png", ".jpg")):
+            _demo_image(p, i)
+        elif n.lower().endswith(".zip"):
+            import zipfile
+            with zipfile.ZipFile(p, "w") as z:
+                z.writestr("readme.txt", "clutterghast demo archive")
+        else:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(f"clutterghast demo file: {n}")
     return d

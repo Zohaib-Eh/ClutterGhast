@@ -75,7 +75,9 @@ class GhostOverlay(QWidget):
         self.resize(W, H)
         self.cfg = cfg
         self.sound = Sound()
-        self.frames = [QPixmap.fromImage(i) for i in sprites.placeholder()]
+        self.anims = self._pix(sprites.sheet_to_anims(sprites.placeholder()))
+        self.fx = ([], 0.0, 0.0)        # (frames, t0, duration): evolve / lost-soul effect
+        self.fx_sheets = {n: [QPixmap.fromImage(i) for i in sprites.fx_frames(n)] for n in ("evolve", "lostsoul")}
         self.ghost = None               # bonded ghost dict
         self.key = None                 # (id, species, stage) currently shown
         self.level = 0
@@ -126,6 +128,7 @@ class GhostOverlay(QWidget):
             self.say("You cleaned your desk! I feel so light.", voice=True)
         elif t == "unlocked":
             self.anim = ("celebrate", now, 3.0)
+            self.fx = (self.fx_sheets["lostsoul"], now, 1.6)
             name = (e.get("soul") or {}).get("name") or e.get("text") or "a Lost Soul"
             self.say(f"A Lost Soul found us! {name} joined your roster.", voice=True)
         elif t == "suspicious":
@@ -141,7 +144,14 @@ class GhostOverlay(QWidget):
             self.ghost = g          # same ghost, new level/xp
             return
         def work():
-            sheet, cry = sprites.cache_assets(g)
+            cry = sprites.bundled_cry(g.get("species"))
+            if sprites.load_species(g.get("species")):    # in the bundled pack: no download
+                sheet = None
+                if not cry:
+                    _, cry = sprites.cache_assets({**g, "sprite_url": ""})
+            else:
+                sheet, dl_cry = sprites.cache_assets(g)
+                cry = cry or dl_cry
             self.ghost_ready.emit(g, sheet, cry)
         threading.Thread(target=work, daemon=True).start()
 
@@ -149,15 +159,23 @@ class GhostOverlay(QWidget):
         key = (g.get("id"), g.get("species"), g.get("stage"))
         if key == self.key:
             return
-        frames = sprites.load_sheet(sheet, self.cfg.frame_w, self.cfg.frame_h) if sheet else None
+        anims = sprites.load_species(g.get("species"))
+        if not anims:
+            frames = sprites.load_sheet(sheet, self.cfg.frame_w, self.cfg.frame_h) if sheet else None
+            anims = sprites.sheet_to_anims(frames or sprites.placeholder())
         evolved = self.key is not None and self.key[0] == key[0] and key[2] != self.key[2]
         self.key, self.ghost = key, g
-        self.swap_to = [QPixmap.fromImage(f) for f in frames] if frames else self.frames
+        self.swap_to = self._pix(anims)
         self.anim = ("swap", time.monotonic(), 1.4)
+        self.fx = (self.fx_sheets["evolve"], time.monotonic(), 1.4)
         self.sound.play(cry, 1.0)
         name = g.get("name", "your ghost")
         self.say(f"I evolved! Still {name}, still yours." if evolved else f"I'm {name}! Your ghost now.",
                  voice=True)
+
+    @staticmethod
+    def _pix(anims):
+        return {k: [QPixmap.fromImage(i) for i in v] for k, v in anims.items()}
 
     def say(self, text, secs=4.0, voice=False):
         self.speech = (text, time.monotonic() + secs)
@@ -256,8 +274,8 @@ class GhostOverlay(QWidget):
             self._end_plan(now)
             return
         gx, gy = p.ghost_pos(now, c)
-        if ph in ("grab", "drag", "take", "trace"):     # hold the cursor tip
-            gx, gy = gx - self.size * 0.3, gy + self.size * 0.15
+        if ph in ("grab", "drag", "take", "trace"):     # dangle from the cursor tip
+            gy = gy + self.size * 1.05
         self.gpos = QPointF(gx, gy)
 
     def _gift_and_tidy(self):
@@ -299,14 +317,23 @@ class GhostOverlay(QWidget):
         self.next_haunt = now + random.uniform(lo, hi)
 
     # ------------------------------------------------------------ drawing
-    def _frame_index(self, now):
+    def _anim(self, now):
         if now < self.hit_until:
-            return 2
-        if self.plan and self.plan.phase(now) in ("lock", "swoop", "grab", "drag"):
-            return 1
+            return "hit"
+        ph = self.plan.phase(now) if self.plan else None
+        if ph in ("drag", "trace", "take"):
+            return "drag"                                # dangling sway while it has your cursor
+        if ph in ("lock", "swoop", "grab"):
+            return "attack"
         if self.level == 3 and int(now / 4) % 3 == 0:
-            return 3                                     # sulking flop
-        return 0
+            return "faint"                               # sulking flop
+        return "idle"
+
+    def _frame(self, now):
+        name = self._anim(now)
+        fr = self.anims.get(name) or self.anims["idle"]
+        fps = 6 if name in ("drag", "attack") else 3
+        return fr[int(now * fps) % len(fr)]
 
     def paintEvent(self, _):
         now = time.monotonic()
@@ -318,8 +345,10 @@ class GhostOverlay(QWidget):
         cy = self.gpos.y() - self.y()
         lvl = self.level
         # mood
-        if lvl <= 2:
-            cy += math.sin(now * 2.2) * 6
+        if self.plan:
+            pass                                         # held / flying: no idle bob
+        elif lvl <= 2:
+            cy += math.sin(now * 2.2) * 4
         elif lvl == 3:
             cy += math.sin(now * 1.1) * 3 + 4
         if lvl >= 4 or self.suspicious:
@@ -340,10 +369,10 @@ class GhostOverlay(QWidget):
                 sx = abs(math.cos(t * math.pi * 3))
                 flash = max(0.0, 1 - abs(t - 0.5) * 4)
                 if t >= 0.5 and self.swap_to:
-                    self.frames, self.swap_to = self.swap_to, None
+                    self.anims, self.swap_to = self.swap_to, None
         elif kind:
             if self.swap_to:
-                self.frames, self.swap_to = self.swap_to, None
+                self.anims, self.swap_to = self.swap_to, None
             self.anim = (None, 0, 0)
         # glow behind
         glow = AMBER if self.suspicious else (MOSS if lvl <= 1 else TEAL if lvl <= 3 else HEX)
@@ -359,7 +388,7 @@ class GhostOverlay(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         p.drawEllipse(QPointF(cx, cy - SIZE / 2), SIZE * 0.9, SIZE * 0.9)
         # the ghost
-        frame = self.frames[self._frame_index(now) % len(self.frames)]
+        frame = self._frame(now)
         w, h = SIZE * sx, SIZE * sy
         rect = QRectF(cx - w / 2, cy - h, w, h)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
@@ -374,6 +403,11 @@ class GhostOverlay(QWidget):
             p.setBrush(QColor(WISP))
             p.drawEllipse(rect.center(), w * 0.7 + 10, h * 0.7 + 10)
         p.setOpacity(1.0)
+        fx, f0, fd = self.fx                             # evolve / lost-soul effect sheet
+        if fx and now - f0 < fd:
+            fpx = fx[min(len(fx) - 1, int((now - f0) / fd * len(fx)))]
+            s = SIZE * 2.2
+            p.drawPixmap(QRectF(cx - s / 2, cy - SIZE / 2 - s / 2, s, s), fpx, QRectF(fpx.rect()))
         if kind == "celebrate" and t < 1:
             rnd = random.Random(int(t0 * 1000))
             for i in range(18):

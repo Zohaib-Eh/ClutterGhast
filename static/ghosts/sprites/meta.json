@@ -1,0 +1,530 @@
+{
+ "nib": {
+  "line": "shade_a",
+  "stage": 1,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "murkitten": {
+  "line": "shade_a",
+  "stage": 2,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "umbraclaw": {
+  "line": "shade_a",
+  "stage": 3,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "wick": {
+  "line": "shade_b",
+  "stage": 1,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "duskling": {
+  "line": "shade_b",
+  "stage": 2,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "nocturn": {
+  "line": "shade_b",
+  "stage": 3,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "eek": {
+  "line": "banshee_a",
+  "stage": 1,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "howlotte": {
+  "line": "banshee_a",
+  "stage": 2,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "screechia": {
+  "line": "banshee_a",
+  "stage": 3,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "ding": {
+  "line": "banshee_b",
+  "stage": 1,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "chimewright": {
+  "line": "banshee_b",
+  "stage": 2,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "tollgrave": {
+  "line": "banshee_b",
+  "stage": 3,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "glim": {
+  "line": "wisp_a",
+  "stage": 1,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "lumima": {
+  "line": "wisp_a",
+  "stage": 2,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "solace": {
+  "line": "wisp_a",
+  "stage": 3,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "fluff": {
+  "line": "wisp_b",
+  "stage": 1,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "wardmoth": {
+  "line": "wisp_b",
+  "stage": 2,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "aurelune": {
+  "line": "wisp_b",
+  "stage": 3,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "kettle": {
+  "line": "polter_a",
+  "stage": 1,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "clattercup": {
+  "line": "polter_a",
+  "stage": 2,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "tempestea": {
+  "line": "polter_a",
+  "stage": 3,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "stoolie": {
+  "line": "polter_b",
+  "stage": 1,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "chairgeist": {
+  "line": "polter_b",
+  "stage": 2,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ },
+ "deskolossus": {
+  "line": "polter_b",
+  "stage": 3,
+  "frame_size": 64,
+  "frames": [
+   "idle",
+   "attack",
+   "hit",
+   "faint"
+  ],
+  "sheet_size": [
+   256,
+   64
+  ],
+  "animations": [
+   "idle",
+   "attack",
+   "hit",
+   "faint",
+   "drag"
+  ]
+ }
+}
