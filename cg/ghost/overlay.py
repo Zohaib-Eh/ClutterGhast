@@ -1,8 +1,9 @@
-"""Your ghost: a transparent, click-through overlay that floats beside your cursor.
+"""Your ghost: a cursor-sized, click-through overlay that lives in a home spot (bottom right).
 
-Mood follows the haunt level:
-  0-1 helpful (bobs, cheers, tidies)   2 grumbles but helps   3 sulks, refuses help
-  4 shakes, glitches, small cursor tugs   5 swoops in, grabs your cursor and drags it
+It leaves home only with a reason (see brain.decide):
+  tidy desk + you're away   -> takes your cursor, traces a heart, leaves a gift, tidies the demo folder
+  messy desk + you're working -> visits your cursor to tug (4) or grab and drag it (5)
+Any real input during a visit sends it home.
 """
 import hashlib
 import math
@@ -17,13 +18,12 @@ from PyQt6.QtGui import (QColor, QCursor, QFont, QGuiApplication, QPainter, QPix
 from PyQt6.QtWidgets import QWidget
 
 from cg.config import DATA, ROOT
+from cg import tidy
 from cg.ghost import sprites
+from cg.ghost.brain import HeartPlan, decide, idle_seconds
 from cg.ghost.haunt import DragPlan, user_broke
 
-W, H = 440, 300                 # overlay window size
-SIZE = 96                       # drawn ghost size
-FOLLOW = (70, 60)               # where your ghost sits relative to the cursor
-HOVER_PX = 52
+W, H = 320, 200                 # overlay window size
 NIGHT, TEAL, MOSS, WISP, HEX, AMBER = "#0d0b1f", "#2de2c5", "#7dffb0", "#eef1ff", "#ff5c8a", "#ffc861"
 
 LINES = {
@@ -64,6 +64,7 @@ class Sound:
 class GhostOverlay(QWidget):
     ghost_ready = pyqtSignal(dict, object, object)     # ghost, sheet path, cry path
     tts_ready = pyqtSignal(str)
+    said = pyqtSignal(str)                             # say() from worker threads
 
     def __init__(self, cfg):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
@@ -89,8 +90,14 @@ class GhostOverlay(QWidget):
         self.pops = []                  # (text, t0)
         self.anim = (None, 0.0, 0.0)    # (kind, t0, duration)
         self.swap_to = None
-        c = QCursor.pos()
-        self.gpos = QPointF(c.x() + FOLLOW[0], c.y() + FOLLOW[1])
+        self.size = int(cfg.ghost_size)
+        self.away_done = False          # one good visit per away stretch
+        self.away_since = None          # wall-clock time you went idle
+        self.points_since = None        # ledger.points_since, set by the launcher
+        self.trail = []                 # heart sparkles (global x, y, t)
+        hx, hy = self._home()
+        self.gpos = QPointF(hx, hy)
+        self.said.connect(lambda t: self.say(t, voice=True))
         self.ghost_ready.connect(self._apply_ghost)
         self.tts_ready.connect(lambda p: self.sound.play(p, 1.0))
         self.timer = QTimer(self)
@@ -100,7 +107,7 @@ class GhostOverlay(QWidget):
     # ------------------------------------------------------------ inputs
     def on_haunt(self, level):
         prev, self.level = self.level, level
-        if level < 4 and self.plan:
+        if level < 4 and isinstance(self.plan, DragPlan):
             self.plan = None
         if level >= 3 and level > prev:
             self.say(random.choice(LINES[min(level, 5)]), voice=level >= 4)
@@ -176,6 +183,10 @@ class GhostOverlay(QWidget):
         g = s.geometry()
         return (g.left(), g.top(), g.right(), g.bottom())
 
+    def _home(self):
+        r = QGuiApplication.primaryScreen().availableGeometry()
+        return (r.right() - self.size, r.bottom() - 14)
+
     def tick(self):
         if not self.isVisible():          # hidden ghost (Ctrl+Alt+D) never touches the cursor
             self.plan = None
@@ -183,13 +194,28 @@ class GhostOverlay(QWidget):
         now = time.monotonic()
         cur = QCursor.pos()
         c = (cur.x(), cur.y())
+        idle = idle_seconds()
+        if idle < 1:
+            self.away_done, self.away_since = False, None
+        elif self.away_since is None:
+            self.away_since = time.time() - idle
+        if isinstance(self.plan, HeartPlan) and idle < now - self.plan.t0:
+            self.plan = None              # you're back: drop everything, fly home
+            self.say("Oh! You're back.")
         if self.plan:
             self._run_plan(now, c)
         else:
-            tx, ty = c[0] + FOLLOW[0], c[1] + FOLLOW[1]
-            k = 0.10 if self.level < 3 else 0.06
-            self.gpos = QPointF(self.gpos.x() + (tx - self.gpos.x()) * k, self.gpos.y() + (ty - self.gpos.y()) * k)
-            if self.level >= 4 and now >= self.next_haunt and self.anim[0] != "swap":
+            hx, hy = self._home()
+            self.gpos = QPointF(self.gpos.x() + (hx - self.gpos.x()) * 0.08,
+                                self.gpos.y() + (hy - self.gpos.y()) * 0.08)
+            mode = decide(self.level, idle, self.cfg.idle_s, self.away_done)
+            if self.anim[0] == "swap":
+                mode = "home"
+            if mode == "good_visit":
+                self.plan = HeartPlan(c, (self.gpos.x(), self.gpos.y()), now, self._screen(cur))
+                self.plan_began, self.last_set, self.away_done = False, None, True
+                self.say("You've been away... let me borrow this.", secs=2)
+            elif mode == "haunt" and now >= self.next_haunt:
                 self.plan = DragPlan(c, (self.gpos.x(), self.gpos.y()), now, self._screen(cur),
                                      tug=self.level == 4)
                 self.plan_began, self.last_set = False, None
@@ -201,7 +227,10 @@ class GhostOverlay(QWidget):
                     self.sound.sfx("sting")
                 elif self.level >= 3:
                     self.sound.sfx("whisper" if self.level == 4 else "grumble")
-        self.move(int(self.gpos.x() - W / 2), int(self.gpos.y() - H + SIZE))
+        g = self._screen(cur)               # keep the window (and its bubble) on screen
+        x = min(max(self.gpos.x() - W / 2, g[0]), g[2] - W)
+        y = min(max(self.gpos.y() - H + self.size, g[1]), g[3] - H)
+        self.move(int(x), int(y))
         self.update()
 
     def _run_plan(self, now, c):
@@ -210,26 +239,57 @@ class GhostOverlay(QWidget):
         if ph == "grab" and not getattr(p, "grumbled", False):
             p.grumbled = True
             self.sound.sfx("grumble")
-        if ph == "drag":
+        if ph in ("drag", "trace"):
             if not self.plan_began:
-                p.begin_drag(c)
+                (p.begin_drag if ph == "drag" else p.begin_trace)(c)
                 self.plan_began = True
-                self.sound.sfx("swoop")
+                self.sound.sfx("swoop" if ph == "drag" else "chime")
             elif self.last_set and user_broke(self.last_set, c):
                 self._end_plan(now, broke=True)          # you fought it off
                 return
             tx, ty = p.cursor_target(now)
             QCursor.setPos(int(tx), int(ty))
             self.last_set = (int(tx), int(ty))
+            if ph == "trace":
+                self.trail.append((tx, ty, now))
         elif ph == "done":
             self._end_plan(now)
             return
         gx, gy = p.ghost_pos(now, c)
+        if ph in ("grab", "drag", "take", "trace"):     # hold the cursor tip
+            gx, gy = gx - self.size * 0.3, gy + self.size * 0.15
         self.gpos = QPointF(gx, gy)
+
+    def _gift_and_tidy(self):
+        """End of a good visit: tell you what you earned, then tidy the demo folder if it needs it."""
+        pts = self.points_since(self.away_since) if (self.points_since and self.away_since) else 0
+        self.anim = ("celebrate", time.monotonic(), 2.2)
+        self.pops.append(("\u2665", time.monotonic()))
+        self.say(f"While you were away you earned {pts} points. Have a heart." if pts
+                 else "Your desk stayed tidy. Have a heart.", voice=True)
+
+        def work():
+            try:
+                pv = tidy.preview(self.cfg.demo_dir)
+                if not pv["moves"]:
+                    return
+                if os.name == "nt":
+                    os.startfile(pv["dir"])               # let them watch it happen
+                time.sleep(2.5)
+                r = tidy.apply(self.cfg.demo_dir, pv["token"])
+                time.sleep(2.0)
+                self.said.emit(f"I tidied {r['moved']} files while you were away. Ctrl+Alt+U to undo.")
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
 
     def _end_plan(self, now, broke=False):
         tug = self.plan.tug
+        heart = isinstance(self.plan, HeartPlan)
         self.plan = None
+        if heart and not broke:
+            self._gift_and_tidy()
+            return
         if broke:
             self.hit_until = now + 0.8
             self.say("Ow! Fine, keep your cursor.")
@@ -250,6 +310,8 @@ class GhostOverlay(QWidget):
 
     def paintEvent(self, _):
         now = time.monotonic()
+        SIZE = self.size
+        HOVER_PX = self.size
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         cx = self.gpos.x() - self.x()
@@ -319,6 +381,13 @@ class GhostOverlay(QWidget):
                 r = 30 + t * rnd.uniform(60, 120)
                 p.setBrush(QColor(rnd.choice([MOSS, TEAL, WISP, AMBER])))
                 p.drawEllipse(QPointF(cx + math.cos(a) * r, cy - SIZE / 2 + math.sin(a) * r), 3, 3)
+        # heart sparkle trail
+        self.trail = [(x, y, t1) for x, y, t1 in self.trail if now - t1 < 1.6]
+        for x, y, t1 in self.trail:
+            p.setOpacity(max(0.0, 1 - (now - t1) / 1.6))
+            p.setBrush(QColor(HEX if int(t1 * 20) % 3 == 0 else MOSS))
+            p.drawEllipse(QPointF(x - self.x(), y - self.y()), 2.5, 2.5)
+        p.setOpacity(1.0)
         # +XP pops
         self.pops = [(s, t1) for s, t1 in self.pops if now - t1 < 1.4]
         f = QFont("Bahnschrift", 13, QFont.Weight.DemiBold)
@@ -327,7 +396,7 @@ class GhostOverlay(QWidget):
             a = (now - t1) / 1.4
             p.setOpacity(1 - a)
             p.setPen(QColor(MOSS))
-            p.drawText(QPointF(cx + 34, cy - SIZE * 0.6 - a * 40 - i * 18), s)
+            p.drawText(QPointF(cx + SIZE * 0.4, cy - SIZE * 0.6 - a * 40 - i * 18), s)
         p.setOpacity(1.0)
         # speech or hover card
         top = cy - SIZE - 12

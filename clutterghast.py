@@ -23,6 +23,7 @@ def parse(argv=None):
     p.add_argument("--mock-game", action="store_true", help="run mock Ghost Duel on :8090")
     p.add_argument("--no-ghost", action="store_true", help="desk watcher only (no overlay)")
     p.add_argument("--no-browser", action="store_true", help="don't open the desk UI")
+    p.add_argument("--demo", action="store_true", help="stage timings: away after 10 s idle")
     return p.parse_args(argv)
 
 
@@ -73,6 +74,7 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
     app.setApplicationName("Clutterghast")
     app.setQuitOnLastWindowClosed(False)
     ghost = GhostOverlay(cfg)
+    ghost.points_since = state.engine.ledger.points_since
     bridge = Bridge()
     bridge.haunt.connect(ghost.on_haunt)
     bridge.event.connect(ghost.on_event)
@@ -154,6 +156,8 @@ def main(argv=None):
         cfg.camera = args.camera
     if args.mock:
         cfg.camera = ""
+    if args.demo:
+        cfg.idle_s = 10.0
     print(f"Clutterghast starting ({'camera ' + cfg.camera if cfg.camera else 'mock'} mode)")
 
     from cg import watcher

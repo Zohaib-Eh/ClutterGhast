@@ -1,11 +1,17 @@
 # Clutterghast (desktop)
 
-Your desk makes your ghost. A camera scores how messy your real desk is. Your ghost lives on your PC
-desktop beside the cursor:
+Your desk makes your ghost. A camera scores how messy your real desk is. Your ghost is about the size of
+your cursor and lives in a home spot at the bottom right of your screen. It only comes out with a reason:
 
-- **Tidy desk:** it's a helper. It tidies your PC files and cheers you on.
-- **Messy desk:** it haunts you. At haunt level 5 it swoops in, grabs your cursor and drags it.
-- **Cleaning up:** earns points that sync to Ghost Duel, where the same ghost grows.
+| Desk | You | Your ghost |
+|---|---|---|
+| Tidy | Working | Stays home |
+| Tidy | Away (no input for 60 s, or 10 s with `--demo`) | Takes your cursor, traces a heart, tells you what you earned, tidies `~/ClutterghastDemo` (undo with Ctrl+Alt+U) |
+| Messy (level 4–5) | Working | Comes to your cursor, tugs it (4) or grabs and drags it (5), then flies home |
+| Messy | Away | Sulks at home and leaves your cursor alone |
+
+Touching the mouse or keyboard during a visit sends it home. Cleaning up earns points that sync to
+Ghost Duel, where the same ghost grows.
 
 ## Install (Windows, Python 3.11+)
 
@@ -22,7 +28,7 @@ Set `GAME_URL` and `HD_SECRET` in `config.json`. The file is gitignored.
 
 | What | Command |
 |---|---|
-| Demo fallback, fully offline (fake mess, mock Ghost Duel) | `clutterghast.bat --mock --mock-game` |
+| Demo fallback, fully offline (fake mess, mock Ghost Duel) | `clutterghast.bat --mock --mock-game --demo` |
 | Fake mess, real Ghost Duel at `GAME_URL` | `clutterghast.bat --mock` |
 | DroidCam phone camera | `clutterghast.bat --camera http://PHONE_IP:4747/video` |
 | Webcam | `clutterghast.bat --camera 0` |
@@ -38,15 +44,17 @@ Quit with **Ctrl+Alt+Q**.
 
 ### Stage run-through (mock)
 
-1. Start `clutterghast.bat --mock --mock-game`.
+1. Start `clutterghast.bat --mock --mock-game --demo`.
 2. In the desk UI, click **Link your desk** and enter `000000`. Your ghost swaps to Wispy, cries and introduces itself.
 3. Drag the mess slider up, or press Ctrl+Alt+3, 4 or 5:
    - level 3: your ghost refuses to help;
    - level 4: it glitches and tugs your cursor;
    - level 5: it grabs your cursor and drags it.
    Move the mouse hard to fight it off.
+   Your ghost only attacks while you're using the mouse or keyboard.
 4. Drop the slider to 0, or press **Ctrl+Alt+Shift+B** (demo boost). You get the cleanse fanfare, +50, then **Lost Soul found!**
-5. Press Ctrl+Alt+T twice: your ghost previews, then sorts `~/ClutterghastDemo`. Ctrl+Alt+U undoes it.
+5. Let go of the mouse for 10 s. Your ghost takes the cursor, draws a heart, tells you what you earned, then
+   opens `~/ClutterghastDemo` and sorts it. Ctrl+Alt+U undoes it. Ctrl+Alt+T twice also tidies, with a preview.
 6. To simulate a re-bond in Ghost Duel, run the command below. Your ghost swaps within 30 s.
    `curl -X POST localhost:8090/debug/bond -H "content-type: application/json" -d "{\"ghost_id\":\"g2\"}"`
 

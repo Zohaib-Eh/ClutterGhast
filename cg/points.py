@@ -52,6 +52,10 @@ class Ledger:
         with self.lock:
             return self.db.execute("SELECT COALESCE(SUM(points),0) FROM ledger").fetchone()[0]
 
+    def points_since(self, ts):
+        with self.lock:
+            return self.db.execute("SELECT COALESCE(SUM(points),0) FROM ledger WHERE ts>=?", (ts,)).fetchone()[0]
+
     def recent(self, n=10):
         return self._rows("SELECT * FROM ledger ORDER BY ts DESC, rowid DESC LIMIT ?", (n,))
 

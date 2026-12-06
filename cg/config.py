@@ -17,6 +17,8 @@ class Config:
     frame_w: int = 64                    # sprite sheet frame size (confirm from Manus)
     frame_h: int = 64
     demo_dir: str = "~/ClutterghastDemo"
+    ghost_size: int = 36                 # about cursor size
+    idle_s: float = 60.0                 # no input this long = you're away (--demo: 10)
     level_bands: list = field(default_factory=lambda: [15, 30, 45, 60, 80])
     dark_thresh: float = 35.0            # mean gray below this = covered camera
     var_thresh: float = 150.0            # gray variance below this = blank wall

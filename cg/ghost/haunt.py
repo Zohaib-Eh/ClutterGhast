@@ -81,9 +81,7 @@ class DragPlan:
                     self.ghost0[1] + (cursor[1] - self.ghost0[1]) * t)
         if ph == "grab":
             return cursor
-        if ph == "drag":   # the ghost leads; the cursor trails its hand
-            return self._curve((now - self.t_drag) / self.drag_s + 0.08)
-        return cursor
+        return cursor      # grab/drag: your ghost holds the cursor tip
 
 
 def user_broke(expected, actual):

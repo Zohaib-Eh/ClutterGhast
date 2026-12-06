@@ -123,3 +123,50 @@ def test_hidden_ghost_never_grabs(qapp, monkeypatch):
     for _ in range(5):
         g.tick()
     assert g.plan is None and moved == []
+
+
+def _ghost(qapp, monkeypatch, level, idle):
+    from cg.ghost import overlay
+    g = overlay.GhostOverlay(Config(path="", idle_s=60))
+    g.timer.stop()
+    g.show()
+    g.level, g.next_haunt = level, 0
+    monkeypatch.setattr(overlay, "idle_seconds", lambda: idle)
+    monkeypatch.setattr(overlay.QCursor, "setPos", lambda *a: None)
+    return g, overlay
+
+
+def test_tidy_and_away_starts_heart_visit_once(qapp, monkeypatch):
+    g, ov = _ghost(qapp, monkeypatch, 0, 100)
+    g.tick()
+    assert isinstance(g.plan, ov.HeartPlan)
+    g.plan = None
+    g.tick()
+    assert g.plan is None                      # once per away stretch
+
+
+def test_input_during_heart_visit_sends_ghost_home(qapp, monkeypatch):
+    g, ov = _ghost(qapp, monkeypatch, 0, 100)
+    g.tick()
+    monkeypatch.setattr(ov, "idle_seconds", lambda: 0.0)
+    time.sleep(0.02)
+    g.tick()
+    assert g.plan is None
+
+
+def test_messy_and_away_leaves_cursor_alone(qapp, monkeypatch):
+    g, _ = _ghost(qapp, monkeypatch, 5, 100)
+    g.tick()
+    assert g.plan is None
+
+
+def test_messy_and_working_haunts(qapp, monkeypatch):
+    g, ov = _ghost(qapp, monkeypatch, 5, 0.5)
+    g.tick()
+    assert isinstance(g.plan, ov.DragPlan)
+
+
+def test_tidy_and_working_stays_home(qapp, monkeypatch):
+    g, _ = _ghost(qapp, monkeypatch, 1, 0.5)
+    g.tick()
+    assert g.plan is None
