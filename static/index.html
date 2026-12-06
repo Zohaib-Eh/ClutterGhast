@@ -94,7 +94,7 @@ dialog h3{margin:0 0 1rem;font-weight:300;font-size:1.8rem}
 <main>
   <div class="stage">
     <div class="lantern" id="lantern"><div class="spirit" id="spirit"></div></div>
-    <p class="line voice" id="line">Your ghost is waking up…</p>
+    <p class="line voice" id="line">Your ghost is waking upâ€¦</p>
     <div class="blocked" id="blocked">Camera blocked. Your ghost can't see your desk, so nothing counts until it can.</div>
     <div class="meter">
       <div class="bar"><i id="mess"></i></div>
@@ -156,7 +156,7 @@ const LINES = {
   1:["Nearly perfect. I'm watching that mug.","Tidy enough to help you."],
   2:["Hmm. Things are piling up.","I'll help, but I'm grumbling."],
   3:["Clean your desk first.","I'm not helping in this mess."],
-  4:["Something stirs in the clutter…","Your cursor isn't safe."],
+  4:["Something stirs in the clutterâ€¦","Your cursor isn't safe."],
   5:["THIS DESK IS MINE NOW.","Tidy up, or I take the cursor."],
 };
 let S = {}, frame=[64,64], lastLevel=-1;
@@ -181,7 +181,7 @@ document.addEventListener("click",()=>AC.resume(),{once:true});
 function sprite(el, g, fi=0, scale=1){
   if(g&&g.sprite_url){ el.style.backgroundImage=`url("${g.sprite_url}")`;
     el.style.backgroundSize=`${400*1}% 100%`; el.style.backgroundPosition=`${fi*33.333}% 0`; }
-  else { el.style.backgroundImage="url('/static/placeholder_ghost.png')"; el.style.backgroundSize="contain"; el.style.backgroundPosition="center"; }
+  else { el.style.backgroundImage="url('/static/ghosts/sprites/glim.png')"; el.style.backgroundSize="400% 100%"; el.style.backgroundPosition="0 0"; }
 }
 function render(s){
   S=s; const lv=s.calm?0:s.level;
@@ -192,10 +192,10 @@ function render(s){
   $("spirit").classList.toggle("shake", lv>=4);
   $("spirit").classList.toggle("squint", !s.valid);
   $("blocked").classList.toggle("on", !s.valid);
-  if(!s.valid) $("blocked").textContent = s.reason==="camera offline" ? "Camera offline. Check the DroidCam app and Wi-Fi." : s.reason==="warming up" ? "Your ghost is learning to see (loading the object detector)�" : `Camera blocked (${s.reason}). Your ghost can't see your desk, so nothing counts until it can.`;
+  if(!s.valid) $("blocked").textContent = s.reason==="camera offline" ? "Camera offline. Check the DroidCam app and Wi-Fi." : s.reason==="warming up" ? "Your ghost is learning to see (loading the object detector)…" : `Camera blocked (${s.reason}). Your ghost can't see your desk, so nothing counts until it can.`;
   $("mess").style.width=s.score+"%"; $("messTxt").textContent=`Mess ${Math.round(s.score)}`;
   $("lvlTxt").textContent = s.calm ? "Calm mode" : `Haunt level ${lv}`;
-  if(lv!==lastLevel){ const L=LINES[lv]; $("line").textContent = !s.valid ? "…I see you. Uncover the camera." : L[Math.floor(Math.random()*L.length)];
+  if(lv!==lastLevel){ const L=LINES[lv]; $("line").textContent = !s.valid ? "â€¦I see you. Uncover the camera." : L[Math.floor(Math.random()*L.length)];
     if(lastLevel>=0){ if(lv>lastLevel) sfx(lv>=4?"sting":"grumble"); else sfx("chime"); } ambient(lv); lastLevel=lv; }
   $("mockBox").style.display = s.mode==="mock"?"":"none";
   $("bMode").textContent = s.mode==="mock"?"Switch to camera":"Switch to mock";
@@ -206,7 +206,7 @@ function render(s){
   $("total").textContent = s.total;
   $("err").textContent = s.error||"";
   const g=s.ghost; sprite($("spirit"),g); sprite($("thumb"),g);
-  if(g){ $("gName").textContent=g.name; $("gLvl").textContent=`Lv ${g.level} · ${g.species}${g.stage>1?" (evolved)":""}`;
+  if(g){ $("gName").textContent=g.name; $("gLvl").textContent=`Lv ${g.level} Â· ${g.species}${g.stage>1?" (evolved)":""}`;
     $("gXp").style.width = Math.min(100,(g.xp%100))+"%"; }
   $("events").innerHTML = (s.recent||[]).map(e=>`<li class="${e.synced?"":"pending"}" title="${e.synced?"Synced to Ghost Duel":"Waiting to sync"}"><span>${esc(e.reason)}</span><span>+${e.points}</span></li>`).join("");
 }
