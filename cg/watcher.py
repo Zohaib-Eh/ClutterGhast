@@ -65,6 +65,7 @@ class State:
         return {
             "score": round(self.score, 1), "level": self.level, "valid": self.valid,
             "brightness": getattr(self, "brightness", None),
+            "seen": getattr(self, "llm_items", None), "llm_error": getattr(self, "llm_error", None),
             "reason": self.reason, "mode": self.mode, "calm": self.calm,
             "total": eng.ledger.total() if eng else 0,
             "recent": eng.ledger.recent(10) if eng else [],
@@ -95,7 +96,15 @@ class State:
         ok, reason = anticheat.check_frame(frame, self.ref, self.cfg)
         if not ok:
             return self.score, False, reason, frame
-        score = vision.mess_score(frame)
+        from cg import llm_vision
+        if getattr(self, "llm", None) is None and llm_vision.available():
+            self.llm = llm_vision.Scorer()                 # Claude vision when a key is set
+        if getattr(self, "llm", None):
+            self.llm.feed(frame)
+            score = self.llm.score
+            self.llm_items, self.llm_error = self.llm.items, self.llm.error
+        else:
+            score = vision.mess_score(frame)
         if score is None:
             return self.score, False, "warming up", frame
         # ponytail: change_score (vs calibration) is off: too fragile when the phone or lighting shifts
