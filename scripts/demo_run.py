@@ -1,7 +1,7 @@
 """Scripted, recorded Clutterghast demo. Your ghost cues you (bubble + voice) when to clutter and clean.
 
 Run with Clutterghast already running (camera mode):  python scripts/demo_run.py
-Recording: ~/Videos/clutterghast-demo.mp4 (screen + microphone).
+Recording: ~/Videos/clutterghast-demo.mp4 (screen + the app's own sound, speakers can stay muted).
 """
 import json
 import os
@@ -17,7 +17,7 @@ from cg.webgame import app_window      # noqa: E402
 DESK, GHOST, GAME = "http://127.0.0.1:8000", "http://127.0.0.1:8765", "http://127.0.0.1:8787"
 OUT = os.path.join(os.path.expanduser("~"), "Videos", "clutterghast-demo.mp4")
 DEMO = os.path.expanduser("~/ClutterghastDemo")
-MIC = "Microphone Array (Realtek(R) Audio)"   # no Stereo Mix on this PC
+VIDEO, AUDIO = OUT.replace(".mp4", "-video.mp4"), OUT.replace(".mp4", "-audio.wav")
 LOOSE = 12                              # files left messy for the Explorer tidy (keeps it ~25 s)
 
 
@@ -68,14 +68,46 @@ def messy_folder():
     os.remove(os.path.join(DEMO, tidy.UNDO))
 
 
+class Loopback:
+    """Record what the PC plays (WASAPI loopback): the app's own sound, even with speakers muted."""
+
+    def __init__(self, path):
+        import threading
+        import wave
+        import pyaudiowpatch as pa
+        self.p = pa.PyAudio()
+        spk = self.p.get_device_info_by_index(self.p.get_host_api_info_by_type(pa.paWASAPI)["defaultOutputDevice"])
+        dev = next(d for d in self.p.get_loopback_device_info_generator() if spk["name"] in d["name"])
+        self.ch, self.rate = dev["maxInputChannels"], int(dev["defaultSampleRate"])
+        self.stream = self.p.open(format=pa.paInt16, channels=self.ch, rate=self.rate, input=True,
+                                  input_device_index=dev["index"], frames_per_buffer=1024)
+        self.wav = wave.open(path, "wb")
+        self.wav.setnchannels(self.ch)
+        self.wav.setsampwidth(2)
+        self.wav.setframerate(self.rate)
+        self.alive = True
+        self.t = threading.Thread(target=self._run, daemon=True)
+        self.t.start()
+
+    def _run(self):
+        while self.alive:
+            self.wav.writeframes(self.stream.read(1024, exception_on_overflow=False))
+
+    def stop(self):
+        self.alive = False
+        self.t.join(3)
+        self.stream.close()
+        self.wav.close()
+        self.p.terminate()
+
+
 def main():
     messy_folder()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    audio = Loopback(AUDIO)
     rec = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "gdigrab", "-framerate", "30",
-                            "-draw_mouse", "1", "-i", "desktop",
-                            "-f", "dshow", "-i", f"audio={MIC}",          # speakers + your voice, via the mic
-                            "-vf", "scale=1920:-2", "-c:v", "libx264", "-preset", "veryfast",
-                            "-pix_fmt", "yuv420p", "-c:a", "aac", OUT],
+                            "-draw_mouse", "1", "-i", "desktop", "-vf", "scale=1920:-2",
+                            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", VIDEO],
                            stdin=subprocess.PIPE)
     try:
         app_window(DESK, "1500,1000")
@@ -104,6 +136,9 @@ def main():
         cue("All tidy. Thanks for keeping our desk clean!", 5)
     finally:
         rec.communicate(b"q", timeout=30)
+        audio.stop()
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", VIDEO, "-i", AUDIO, "-c:v", "copy",
+                        "-c:a", "aac", "-shortest", OUT], check=False)
         print(f"Recording: {OUT}")
 
 
