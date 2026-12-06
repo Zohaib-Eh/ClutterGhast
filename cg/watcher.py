@@ -98,7 +98,7 @@ class State:
         score = vision.mess_score(frame)
         if score is None:
             return self.score, False, "warming up", frame
-        score = max(score, vision.change_score(frame, self.ref))   # anything new since calibration
+        # ponytail: change_score (vs calibration) is off: too fragile when the phone or lighting shifts
         if self.smoothed:                                  # YOLO flickers frame to frame: average ~5 s
             score = self.score + (score - self.score) * SMOOTH
         self.smoothed = True

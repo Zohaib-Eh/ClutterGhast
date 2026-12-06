@@ -75,7 +75,7 @@ def _yolo():
 # YOLO-World: open vocabulary, so it can look for clutter COCO-trained YOLO has no class for.
 CLUTTER = ["tissue", "crumpled paper", "paper", "wrapper", "plastic bag", "cup", "mug", "bottle", "can",
            "plate", "food", "cable", "pen", "book", "clothes", "box", "snack packet", "person"]
-IGNORE = {CLUTTER.index("person"), CLUTTER.index("book")}   # you; "book" = your laptop screen on camera
+IGNORE = {CLUTTER.index("person"), CLUTTER.index("book"), CLUTTER.index("box")}   # you; "book" = your laptop screen on camera
 SOFT = {CLUTTER.index(n) for n in ("tissue", "crumpled paper", "paper", "wrapper", "plastic bag", "snack packet")}
 SOFT_CONF, HARD_CONF = 0.06, 0.25   # YOLO-World is shy about tissues: trust it lower for soft clutter
 WORLD = os.path.join(ROOT, "clutter-world.pt")   # yolov8s-worldv2 with CLUTTER baked in (no CLIP at runtime)

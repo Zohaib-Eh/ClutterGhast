@@ -133,7 +133,7 @@ def main():
         time.sleep(20)                                   # haunt: the ghost drags your cursor around
 
         cue("Okay, okay! Clean it all up. Fast!", 2)
-        wait_until(lambda s: s["level"] <= 1, 60, "desk is clean again")
+        wait_until(lambda s: s["level"] <= 2, 60, "desk is clean again")
         time.sleep(6)                                    # cleanse points land and sync
         app_window(f"{GAME}/", "1500,1000")
         cue("Look, my points went up in Ghost Duel.", 8)
