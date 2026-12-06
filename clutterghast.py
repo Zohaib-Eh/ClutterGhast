@@ -29,6 +29,26 @@ def on_points_event(state, e):
         state.sync.kick()
 
 
+def on_unlock(state, souls):
+    """A Lost Soul came back with a points response."""
+    from cg.notify import post_ghost_bg
+    for soul in souls:
+        state.broadcast({"type": "unlocked", "soul": soul})
+        post_ghost_bg("/event", {"type": "unlocked", "text": soul.get("name", "a Lost Soul"),
+                                 "soul": soul}, state.cfg.ghost_port)
+
+
+def poll_player(state, stop, every=30):
+    """Every 30 s: who is your bonded ghost now? (re-bond / evolution shows up here)."""
+    from cg import watcher
+    while not stop.is_set():
+        try:
+            watcher.refresh_player(state)
+        except Exception:
+            pass
+        stop.wait(every)
+
+
 def main(argv=None):
     args = parse(argv)
     cfg = config.load()
@@ -49,7 +69,18 @@ def main(argv=None):
     import os
     state.engine = PointsEngine(Ledger(os.path.join(DATA, "ledger.db")), lambda e: on_points_event(state, e),
                                 snap_dir=watcher.SNAPS)
+    from cg.game import GameClient, SyncWorker
+    state.client = GameClient(cfg)
+    state.sync = SyncWorker(state.engine.ledger, state.client, state,
+                            on_unlock=lambda souls: on_unlock(state, souls),
+                            on_ghost=lambda g: watcher.set_ghost(state, g))
+    state.sync.start()
+    threading.Thread(target=poll_player, args=(state, stop), daemon=True, name="player").start()
+
     servers = [Server(watcher.make_app(state), cfg.watcher_port)]
+    if args.mock_game:
+        import mock_game_server
+        servers.append(Server(mock_game_server.app, 8090))
     threading.Thread(target=watcher.run_loop, args=(state, stop), daemon=True, name="desk").start()
     for s in servers:
         s.start()
