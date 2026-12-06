@@ -19,6 +19,16 @@ def parse(argv=None):
     return p.parse_args(argv)
 
 
+def on_points_event(state, e):
+    """Points engine -> browser UI and your ghost."""
+    from cg.notify import post_ghost_bg
+    state.broadcast(e)
+    text = f"+{e['points']} XP" if e["type"] == "points" else e.get("text", "")
+    post_ghost_bg("/event", {"type": e["type"], "text": text}, state.cfg.ghost_port)
+    if state.sync:
+        state.sync.kick()
+
+
 def main(argv=None):
     args = parse(argv)
     cfg = config.load()
@@ -34,6 +44,11 @@ def main(argv=None):
 
     stop = threading.Event()
     state = watcher.State(cfg)
+    from cg.config import DATA
+    from cg.points import Ledger, PointsEngine
+    import os
+    state.engine = PointsEngine(Ledger(os.path.join(DATA, "ledger.db")), lambda e: on_points_event(state, e),
+                                snap_dir=watcher.SNAPS)
     servers = [Server(watcher.make_app(state), cfg.watcher_port)]
     threading.Thread(target=watcher.run_loop, args=(state, stop), daemon=True, name="desk").start()
     for s in servers:
