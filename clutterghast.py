@@ -5,7 +5,13 @@
     python clutterghast.py --mock --mock-game   # also run the mock Ghost Duel on :8090
 """
 import argparse
+import os
 import sys
+import threading
+
+os.environ.setdefault("QT_LOGGING_RULES", "qt.multimedia*=false")
+os.environ.setdefault("QT_FFMPEG_DEBUG", "0")
+os.environ.setdefault("AV_LOG_FORCE_NOCOLOR", "1")
 
 from cg import config
 
@@ -16,6 +22,7 @@ def parse(argv=None):
     p.add_argument("--camera", default=None, help="DroidCam URL or camera index")
     p.add_argument("--mock-game", action="store_true", help="run mock Ghost Duel on :8090")
     p.add_argument("--no-ghost", action="store_true", help="desk watcher only (no overlay)")
+    p.add_argument("--no-browser", action="store_true", help="don't open the desk UI")
     return p.parse_args(argv)
 
 
@@ -49,6 +56,97 @@ def poll_player(state, stop, every=30):
         stop.wait(every)
 
 
+def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
+    """Qt owns the main thread; everything else is a daemon thread. Ctrl+Alt+Q ends it all."""
+    import signal
+    import webbrowser
+    import httpx
+    from PyQt6.QtCore import QTimer
+    from PyQt6.QtWidgets import QApplication
+    from cg import watcher, tidy
+    from cg.ghost.api import Bridge, make_app as ghost_app
+    from cg.ghost.overlay import GhostOverlay
+    from cg import hotkeys
+    from cg.runtime import Server
+
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("Clutterghast")
+    app.setQuitOnLastWindowClosed(False)
+    ghost = GhostOverlay(cfg)
+    bridge = Bridge()
+    bridge.haunt.connect(ghost.on_haunt)
+    bridge.event.connect(ghost.on_event)
+    bridge.ghost.connect(ghost.on_ghost)
+    bridge.say.connect(lambda t: ghost.say(t, voice=True))
+    servers.insert(0, Server(ghost_app(bridge, cfg, lambda: ghost.level), cfg.ghost_port))
+    for s in servers:
+        s.start()
+    servers[0].wait_ready()
+    if state.ghost:
+        ghost.on_ghost(state.ghost)
+    tidy.make_demo(cfg.demo_dir)
+    pending = {"token": None, "t": 0}
+
+    def tidy_key(undo=False):
+        def work():
+            try:
+                if undo:
+                    httpx.post(f"http://127.0.0.1:{cfg.ghost_port}/tidy", json={"undo": True}, timeout=5)
+                    return
+                import time as _t
+                fresh = pending["token"] and _t.time() - pending["t"] < 110
+                body = {"token": pending["token"]} if fresh else {}
+                r = httpx.post(f"http://127.0.0.1:{cfg.ghost_port}/tidy", json=body, timeout=5)
+                pending["token"] = None if fresh or r.status_code != 200 else r.json().get("token")
+                pending["t"] = _t.time()
+            except Exception:
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    MID = {0: 5, 1: 22, 2: 38, 3: 52, 4: 70, 5: 92}
+
+    def on_key(name):
+        if name == "quit":
+            ghost.say("Bye for now.")
+            QTimer.singleShot(400, app.quit)
+        elif name == "tidy":
+            tidy_key()
+        elif name == "undo":
+            tidy_key(undo=True)
+        elif name == "mode":
+            ghost.say(f"Switched to {watcher.toggle(state)} mode.")
+        elif name == "calm":
+            state.calm = not state.calm
+            ghost.say("Calm mode. I'll behave." if state.calm else "Calm mode off. Hehe.")
+        elif name == "show":
+            ghost.setVisible(not ghost.isVisible())
+        elif name == "status":
+            ghost.say(f"Mess {round(state.score)}, haunt level {state.level}. "
+                      f"{state.engine.ledger.total()} points.", voice=True)
+        elif name == "boost":
+            watcher.demo_boost(state)
+        elif name.startswith("mess") and state.mode == "mock":
+            state.mock_score = MID[int(name[4:])]
+
+    bridge.hotkey.connect(on_key)
+    hk = hotkeys.start(bridge.hotkey.emit)
+    ghost.show()
+    ghost.say("Hello. I'm watching your desk.", voice=True)
+    if open_ui:
+        webbrowser.open(f"http://127.0.0.1:{cfg.watcher_port}")
+    print(f"Desk UI: http://127.0.0.1:{cfg.watcher_port}   Ctrl+Alt+Q to quit")
+
+    signal.signal(signal.SIGINT, lambda *_: app.quit())
+    keepalive = QTimer()
+    keepalive.timeout.connect(lambda: None)   # lets Python see Ctrl+C
+    keepalive.start(200)
+    code = app.exec()
+    if hk:
+        hk.stop()
+    shutdown()
+    return code
+
+
 def main(argv=None):
     args = parse(argv)
     cfg = config.load()
@@ -58,7 +156,6 @@ def main(argv=None):
         cfg.camera = ""
     print(f"Clutterghast starting ({'camera ' + cfg.camera if cfg.camera else 'mock'} mode)")
 
-    import threading
     from cg import watcher
     from cg.runtime import Server
 
@@ -82,22 +179,23 @@ def main(argv=None):
         import mock_game_server
         servers.append(Server(mock_game_server.app, 8090))
     threading.Thread(target=watcher.run_loop, args=(state, stop), daemon=True, name="desk").start()
-    for s in servers:
-        s.start()
-    print(f"Desk UI: http://127.0.0.1:{cfg.watcher_port}")
-
     def shutdown():
         stop.set()
         for s in servers:
             s.stop()
 
-    try:
-        while not stop.wait(0.5):
+    if args.no_ghost:
+        for s in servers:
+            s.start()
+        print(f"Desk UI: http://127.0.0.1:{cfg.watcher_port}  (Ctrl+C to quit)")
+        try:
+            while not stop.wait(0.5):
+                pass
+        except KeyboardInterrupt:
             pass
-    except KeyboardInterrupt:
-        pass
-    shutdown()
-    return 0
+        shutdown()
+        return 0
+    return run_with_ghost(cfg, state, servers, shutdown, open_ui=not args.no_browser)
 
 
 if __name__ == "__main__":
