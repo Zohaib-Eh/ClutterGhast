@@ -13,7 +13,7 @@ import threading
 import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QGuiApplication, QPainter, QPixmap,
+from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QGuiApplication, QLinearGradient, QPainter, QPixmap,
                          QRadialGradient, QPen)
 from PyQt6.QtWidgets import QWidget
 
@@ -39,7 +39,33 @@ class ExplorerPlan:
 from cg.ghost.haunt import DragPlan, user_broke
 
 W, H = 320, 200                 # overlay window size
-NIGHT, TEAL, MOSS, WISP, HEX, AMBER = "#0d0b1f", "#2de2c5", "#7dffb0", "#eef1ff", "#ff5c8a", "#ffc861"
+# Ghost Duel's palette and type (static/fonts: Press Start 2P + Nunito, OFL)
+NIGHT, TEAL, MOSS, WISP, HEX, AMBER = "#0b0718", "#5eead4", "#7ef0a0", "#ece7ff", "#ff6b8b", "#ffd166"
+PANEL, LINE, MUTED, PAPER, PAPER_EDGE, INK, PURPLE = ("#1d1438", "#aa94f0", "#a79dcb", "#f4e8cf", "#c9ac7c",
+                                                      "#2b2142", "#8d7bff")
+PIXEL, SANS = "Press Start 2P", "Nunito"
+FONTS = os.path.join(os.path.dirname(__file__), "..", "..", "static", "fonts")
+
+
+def _load_fonts():
+    global SANS
+    from PyQt6.QtGui import QFontDatabase
+    for f in ("pressstart2p-latin.ttf", "nunito-latin.ttf"):
+        fams = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(os.path.join(FONTS, f)))
+        if f.startswith("nunito") and fams:
+            SANS = fams[0]                       # the variable font registers as "Nunito ExtraLight"
+
+
+def sans(pt, weight=QFont.Weight.Bold):
+    f = QFont(SANS, pt)
+    f.setWeight(weight)
+    return f
+
+
+def pixel(pt):
+    f = QFont(PIXEL, pt)
+    f.setStyleStrategy(QFont.StyleStrategy.NoAntialias)
+    return f
 
 LINES = {
     2: ["Hmm. Things are piling up over there.", "I'll help. Grudgingly."],
@@ -95,6 +121,7 @@ class GhostOverlay(QWidget):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
                          | Qt.WindowType.Tool | Qt.WindowType.WindowTransparentForInput)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        _load_fonts()
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.resize(W, H)
@@ -658,8 +685,7 @@ class GhostOverlay(QWidget):
         p.setOpacity(1.0)
         # +XP pops
         self.pops = [(s, t1) for s, t1 in self.pops if now - t1 < 1.4]
-        f = QFont("Bahnschrift", 13, QFont.Weight.DemiBold)
-        p.setFont(f)
+        p.setFont(pixel(10))
         for i, (s, t1) in enumerate(self.pops):
             a = (now - t1) / 1.4
             p.setOpacity(1 - a)
@@ -678,19 +704,19 @@ class GhostOverlay(QWidget):
         p.end()
 
     def _bubble(self, p, cx, bottom, text):
-        f = QFont("Palatino Linotype", 12)
-        f.setItalic(True)
+        f = sans(11)
         p.setFont(f)
         # QFontMetricsF, not p.boundingRect: the latter comes back empty inside a widget paintEvent
         r = QFontMetricsF(f).boundingRect(QRectF(0, 0, 240, 200), int(Qt.TextFlag.TextWordWrap), text)
         box = QRectF(cx - r.width() / 2 - 12, bottom - r.height() - 16, r.width() + 24, r.height() + 14)
         box.moveLeft(max(4, min(box.left(), W - box.width() - 4)))
-        bg = QColor(WISP)
-        bg.setAlpha(236)
-        p.setBrush(bg)
-        p.setPen(QPen(QColor(TEAL), 1.5))
-        p.drawRoundedRect(box, 12, 12)
-        p.setPen(QColor(NIGHT))
+        p.setPen(Qt.PenStyle.NoPen)                        # Ghost Duel's paper note, with its hard shadow
+        p.setBrush(QColor(0, 0, 0, 110))
+        p.drawRoundedRect(box.translated(0, 4), 8, 8)
+        p.setBrush(QColor(PAPER))
+        p.setPen(QPen(QColor(PAPER_EDGE), 2))
+        p.drawRoundedRect(box, 8, 8)
+        p.setPen(QColor(INK))
         p.drawText(box.adjusted(12, 7, -12, -7), int(Qt.TextFlag.TextWordWrap), text)
 
     def _card(self, p, cx, bottom):
@@ -699,20 +725,23 @@ class GhostOverlay(QWidget):
         sub = f"Lv {g.get('level', 1)}  ·  {g.get('species', 'not linked')}" if g else "Link your desk to meet me"
         box = QRectF(cx - 95, bottom - 62, 190, 56)
         box.moveLeft(max(4, min(box.left(), W - box.width() - 4)))
-        bg = QColor(NIGHT)
-        bg.setAlpha(235)
+        bg = QColor(PANEL)
+        bg.setAlpha(240)
         p.setBrush(bg)
-        p.setPen(QPen(QColor(TEAL), 1.2))
-        p.drawRoundedRect(box, 10, 10)
+        p.setPen(QPen(QColor(LINE), 1.5))
+        p.drawRoundedRect(box, 12, 12)
         p.setPen(QColor(WISP))
-        p.setFont(QFont("Bahnschrift", 11, QFont.Weight.DemiBold))
-        p.drawText(QPointF(box.left() + 12, box.top() + 19), name)
-        p.setPen(QColor("#9a93c4"))
-        p.setFont(QFont("Bahnschrift", 9))
+        p.setFont(pixel(8))
+        p.drawText(QPointF(box.left() + 12, box.top() + 20), name)
+        p.setPen(QColor(MUTED))
+        p.setFont(sans(8, QFont.Weight.DemiBold))
         p.drawText(QPointF(box.left() + 12, box.top() + 34), sub)
         bar = QRectF(box.left() + 12, box.top() + 42, box.width() - 24, 5)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(255, 255, 255, 30))
         p.drawRoundedRect(bar, 2, 2)
-        p.setBrush(QColor(MOSS))
+        grad = QLinearGradient(bar.topLeft(), bar.topRight())
+        grad.setColorAt(0, QColor(TEAL))
+        grad.setColorAt(1, QColor(MOSS))
+        p.setBrush(grad)
         p.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * xp_frac(g), 5), 2, 2)
