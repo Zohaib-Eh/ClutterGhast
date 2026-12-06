@@ -27,6 +27,30 @@ def main(argv=None):
     if args.mock:
         cfg.camera = ""
     print(f"Clutterghast starting ({'camera ' + cfg.camera if cfg.camera else 'mock'} mode)")
+
+    import threading
+    from cg import watcher
+    from cg.runtime import Server
+
+    stop = threading.Event()
+    state = watcher.State(cfg)
+    servers = [Server(watcher.make_app(state), cfg.watcher_port)]
+    threading.Thread(target=watcher.run_loop, args=(state, stop), daemon=True, name="desk").start()
+    for s in servers:
+        s.start()
+    print(f"Desk UI: http://127.0.0.1:{cfg.watcher_port}")
+
+    def shutdown():
+        stop.set()
+        for s in servers:
+            s.stop()
+
+    try:
+        while not stop.wait(0.5):
+            pass
+    except KeyboardInterrupt:
+        pass
+    shutdown()
     return 0
 
 

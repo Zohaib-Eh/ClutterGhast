@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clutterghast</title>
+<style>
+:root{
+  --night:#0d0b1f; --dusk:#1a1033; --veil:#2a1a4d;
+  --teal:#2de2c5; --moss:#7dffb0; --wisp:#eef1ff; --dim:#9a93c4; --hex:#ff5c8a;
+  --glow:var(--teal); --haunt:0;
+  font-family:Bahnschrift,"Segoe UI",system-ui,sans-serif;
+  color:var(--wisp); background:var(--night);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:
+  radial-gradient(1200px 700px at 30% 40%, color-mix(in srgb,var(--glow) 14%,transparent), transparent 60%),
+  linear-gradient(180deg,var(--dusk),var(--night));overflow-x:hidden}
+.voice{font-family:"Palatino Linotype",Georgia,serif;font-style:italic}
+header{display:flex;align-items:baseline;gap:1rem;padding:1.4rem 2rem 0}
+header h1{margin:0;font-weight:300;font-size:1.6rem;letter-spacing:.02em}
+header .who{color:var(--dim);font-size:.95rem}
+main{display:grid;grid-template-columns:minmax(320px,1.3fr) minmax(300px,1fr);gap:2rem;padding:1.5rem 2rem 3rem;max-width:1200px}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+
+/* the lantern: the one loud thing */
+.stage{display:flex;flex-direction:column;align-items:center;gap:1.2rem}
+.lantern{position:relative;width:min(360px,80vw);aspect-ratio:3/4;border-radius:46% 46% 18% 18%/32% 32% 12% 12%;
+  background:radial-gradient(circle at 50% 55%, color-mix(in srgb,var(--glow) 35%,transparent), transparent 62%), rgba(238,241,255,.03);
+  border:1px solid color-mix(in srgb,var(--glow) 45%,transparent);
+  box-shadow:0 0 60px color-mix(in srgb,var(--glow) 30%,transparent), inset 0 0 40px color-mix(in srgb,var(--glow) 18%,transparent);
+  display:grid;place-items:center;transition:box-shadow .8s, border-color .8s}
+.lantern.flicker{animation:flick calc(1.6s - var(--haunt)*.25s) steps(2) infinite}
+@keyframes flick{0%,100%{opacity:1}47%{opacity:.86}50%{opacity:.35}53%{opacity:.9}}
+.spirit{width:55%;aspect-ratio:1;image-rendering:pixelated;background-repeat:no-repeat;animation:bob 3s ease-in-out infinite;filter:drop-shadow(0 0 18px var(--glow))}
+.spirit.shake{animation:bob 3s ease-in-out infinite, shake .18s linear infinite}
+.spirit.squint{filter:drop-shadow(0 0 18px var(--hex)) hue-rotate(40deg)}
+@keyframes bob{50%{transform:translateY(-10px)}}
+@keyframes shake{25%{translate:-3px 1px}75%{translate:3px -1px}}
+.line{min-height:2.6em;max-width:28ch;text-align:center;font-size:1.25rem;color:var(--wisp)}
+.meter{width:min(360px,80vw)}
+.meter .bar{height:8px;border-radius:4px;background:rgba(238,241,255,.08);overflow:hidden}
+.meter .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--moss),var(--teal) 45%,var(--hex));transition:width .5s}
+.meter p{display:flex;justify-content:space-between;margin:.4rem 0 0;color:var(--dim);font-size:.9rem}
+.blocked{display:none;padding:.6rem 1rem;border-radius:8px;background:color-mix(in srgb,var(--hex) 20%,transparent);border:1px solid var(--hex);color:var(--wisp)}
+.blocked.on{display:block}
+.mock{width:min(360px,80vw);color:var(--dim);font-size:.9rem}
+.mock input{width:100%;accent-color:var(--teal)}
+
+/* side column */
+aside{display:flex;flex-direction:column;gap:1.6rem}
+section h2{margin:0 0 .6rem;font-weight:400;font-size:1.05rem;color:var(--dim)}
+.ghostcard{display:flex;gap:1rem;align-items:center}
+.ghostcard .thumb{width:64px;height:64px;image-rendering:pixelated;background-repeat:no-repeat;flex:none;border-radius:12px;background-color:rgba(238,241,255,.05)}
+.ghostcard b{font-weight:500;font-size:1.2rem}
+.xp{height:6px;border-radius:3px;background:rgba(238,241,255,.1);margin-top:.4rem;width:180px}
+.xp i{display:block;height:100%;width:0;border-radius:3px;background:var(--moss);box-shadow:0 0 8px var(--moss)}
+.total{font-size:2.4rem;font-weight:300}
+.total small{font-size:1rem;color:var(--dim)}
+ol.events{list-style:none;margin:.6rem 0 0;padding:0;max-height:240px;overflow:auto}
+ol.events li{display:flex;justify-content:space-between;gap:1rem;padding:.35rem 0;border-bottom:1px solid rgba(238,241,255,.06);font-size:.92rem}
+ol.events li span:last-child{color:var(--moss);white-space:nowrap}
+ol.events li.pending span:last-child{color:var(--dim)}
+.actions{display:flex;flex-wrap:wrap;gap:.6rem}
+button{font:inherit;color:var(--wisp);background:rgba(45,226,197,.08);border:1px solid color-mix(in srgb,var(--teal) 50%,transparent);
+  padding:.55rem 1rem;border-radius:999px;cursor:pointer}
+button:hover{background:rgba(45,226,197,.18)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
+button.on{background:var(--teal);color:var(--night)}
+.err{color:var(--hex);font-size:.9rem;min-height:1.2em}
+
+/* whole-page haunting overlay */
+#veil{position:fixed;inset:0;pointer-events:none;opacity:calc(var(--haunt)*.17);
+  background:radial-gradient(ellipse at center,transparent 35%,#05030d 100%);mix-blend-mode:multiply;transition:opacity 1s}
+#static{position:fixed;inset:0;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,rgba(238,241,255,.05) 0 1px,transparent 1px 3px)}
+body.h4 #static{opacity:.6;animation:roll .3s steps(3) infinite}
+@keyframes roll{to{background-position:0 9px}}
+
+/* moments */
+dialog{border:1px solid var(--teal);background:var(--dusk);color:var(--wisp);border-radius:18px;padding:1.6rem 2rem;max-width:720px;box-shadow:0 0 80px color-mix(in srgb,var(--teal) 35%,transparent)}
+dialog::backdrop{background:rgba(5,3,13,.7)}
+dialog h3{margin:0 0 1rem;font-weight:300;font-size:1.8rem}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.ba figure{margin:0}.ba img{width:100%;border-radius:10px;background:#000;min-height:120px}
+.ba figcaption{color:var(--dim);font-size:.9rem;margin-top:.3rem}
+.soul{width:128px;height:128px;image-rendering:pixelated;background-repeat:no-repeat;margin:0 auto 1rem;filter:drop-shadow(0 0 24px var(--moss))}
+#codeIn{font:inherit;font-size:2rem;letter-spacing:.4em;width:9ch;text-align:center;background:var(--night);color:var(--wisp);border:1px solid var(--teal);border-radius:10px;padding:.3rem}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="veil"></div><div id="static"></div>
+<header><h1>Clutterghast</h1><span class="who" id="who">Desk not linked yet</span></header>
+<main>
+  <div class="stage">
+    <div class="lantern" id="lantern"><div class="spirit" id="spirit"></div></div>
+    <p class="line voice" id="line">Your ghost is waking up…</p>
+    <div class="blocked" id="blocked">Camera blocked. Your ghost can't see your desk, so nothing counts until it can.</div>
+    <div class="meter">
+      <div class="bar"><i id="mess"></i></div>
+      <p><span id="messTxt">Mess 0</span><span id="lvlTxt">Haunt level 0</span></p>
+    </div>
+    <label class="mock" id="mockBox">Mock desk mess
+      <input type="range" min="0" max="100" value="10" id="mockSlider"></label>
+  </div>
+  <aside>
+    <section>
+      <h2>Your ghost</h2>
+      <div class="ghostcard">
+        <div class="thumb" id="thumb"></div>
+        <div><b id="gName">Your ghost</b><div id="gLvl" style="color:var(--dim)">Link your desk to meet it</div>
+          <div class="xp"><i id="gXp"></i></div></div>
+      </div>
+    </section>
+    <section>
+      <h2>Points</h2>
+      <div class="total"><span id="total">0</span> <small>points earned at this desk</small></div>
+      <ol class="events" id="events"></ol>
+    </section>
+    <section>
+      <h2>Desk</h2>
+      <div class="actions">
+        <button id="bLink">Link your desk</button>
+        <button id="bDuel">Open Ghost Duel</button>
+        <button id="bFocus">Start focus</button>
+        <button id="bCal">Calibrate camera</button>
+        <button id="bMode">Switch to camera</button>
+      </div>
+      <p class="err" id="err"></p>
+    </section>
+  </aside>
+</main>
+
+<dialog id="dLink"><h3>Link your desk</h3>
+  <p>Enter the 6-digit code Ghost Duel shows you.</p>
+  <form method="dialog" id="fLink"><input id="codeIn" inputmode="numeric" maxlength="6" pattern="\d{6}" required autocomplete="off">
+  <p class="err" id="linkErr"></p>
+  <div class="actions"><button type="submit">Link</button><button type="button" id="bLinkCancel">Cancel</button></div></form>
+</dialog>
+<dialog id="dCleanse"><h3>Desk cleansed</h3>
+  <div class="ba"><figure><img id="imgBefore" alt="Your desk before"><figcaption>Before</figcaption></figure>
+  <figure><img id="imgAfter" alt="Your desk after"><figcaption>After</figcaption></figure></div>
+  <p class="voice" id="cleanseTxt">You cleaned your desk. +50 points.</p>
+  <form method="dialog"><button>Nice</button></form>
+</dialog>
+<dialog id="dSoul" style="text-align:center"><h3>Lost Soul found!</h3>
+  <div class="soul" id="soulImg"></div>
+  <p class="voice" id="soulTxt"></p>
+  <form method="dialog"><button>Welcome them</button></form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const LINES = {
+  0:["Spotless. I could get used to this.","Your desk is calm. So am I."],
+  1:["Nearly perfect. I'm watching that mug.","Tidy enough to help you."],
+  2:["Hmm. Things are piling up.","I'll help, but I'm grumbling."],
+  3:["Clean your desk first.","I'm not helping in this mess."],
+  4:["Something stirs in the clutter…","Your cursor isn't safe."],
+  5:["THIS DESK IS MINE NOW.","Tidy up, or I take the cursor."],
+};
+let S = {}, frame=[64,64], lastLevel=-1;
+
+/* ---------- sound: Mirelo clips if present, synth fallback ---------- */
+const AC = new (window.AudioContext||window.webkitAudioContext)();
+const buf = {};
+async function load(n){ try{ const r=await fetch(`/static/sfx/${n}.mp3`); if(!r.ok) return; buf[n]=await AC.decodeAudioData(await r.arrayBuffer()); }catch(e){} }
+["ambient_calm","ambient_grumpy","ambient_haunt","flicker","whisper","sting","grumble","chime","cleanse","points","lost_soul"].forEach(load);
+function beep(f=660,d=.15,type="sine",g=.08){const o=AC.createOscillator(),v=AC.createGain();o.type=type;o.frequency.value=f;v.gain.value=g;o.connect(v).connect(AC.destination);o.start();v.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.stop(AC.currentTime+d);}
+function sfx(n){ if(AC.state==="suspended") AC.resume(); if(buf[n]){const s=AC.createBufferSource();s.buffer=buf[n];s.connect(AC.destination);s.start();return s;}
+  ({chime:()=>beep(880,.4),points:()=>beep(1320,.15),cleanse:()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.3),i*110)),
+    lost_soul:()=>[392,523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.45,"triangle"),i*140)),
+    sting:()=>beep(110,.8,"sawtooth",.12),grumble:()=>beep(90,.5,"square",.05),flicker:()=>beep(2400,.05,"square",.03),whisper:()=>{}}[n]||(()=>{}))();}
+let amb=null, ambName="";
+function ambient(level){ const n = level<=1?"ambient_calm":level<=3?"ambient_grumpy":"ambient_haunt";
+  if(n===ambName||!buf[n]) return; if(amb) amb.stop(); ambName=n;
+  amb=AC.createBufferSource(); amb.buffer=buf[n]; amb.loop=true; const g=AC.createGain(); g.gain.value=.35; amb.connect(g).connect(AC.destination); amb.start(); }
+document.addEventListener("click",()=>AC.resume(),{once:true});
+
+/* ---------- render ---------- */
+function sprite(el, g, fi=0, scale=1){
+  if(g&&g.sprite_url){ el.style.backgroundImage=`url("${g.sprite_url}")`;
+    el.style.backgroundSize=`${400*1}% 100%`; el.style.backgroundPosition=`${fi*33.333}% 0`; }
+  else { el.style.backgroundImage="url('/static/placeholder_ghost.png')"; el.style.backgroundSize="contain"; el.style.backgroundPosition="center"; }
+}
+function render(s){
+  S=s; const lv=s.calm?0:s.level;
+  document.documentElement.style.setProperty("--haunt", lv);
+  document.documentElement.style.setProperty("--glow", lv<=1?"var(--moss)":lv<=3?"var(--teal)":"var(--hex)");
+  document.body.classList.toggle("h4", lv>=4);
+  $("lantern").classList.toggle("flicker", lv>=3);
+  $("spirit").classList.toggle("shake", lv>=4);
+  $("spirit").classList.toggle("squint", !s.valid);
+  $("blocked").classList.toggle("on", !s.valid);
+  if(!s.valid) $("blocked").textContent = s.reason==="camera offline" ? "Camera offline. Check the DroidCam app and Wi-Fi." : `Camera blocked (${s.reason}). Your ghost can't see your desk, so nothing counts until it can.`;
+  $("mess").style.width=s.score+"%"; $("messTxt").textContent=`Mess ${Math.round(s.score)}`;
+  $("lvlTxt").textContent = s.calm ? "Calm mode" : `Haunt level ${lv}`;
+  if(lv!==lastLevel){ const L=LINES[lv]; $("line").textContent = !s.valid ? "…I see you. Uncover the camera." : L[Math.floor(Math.random()*L.length)];
+    if(lastLevel>=0){ if(lv>lastLevel) sfx(lv>=4?"sting":"grumble"); else sfx("chime"); } ambient(lv); lastLevel=lv; }
+  $("mockBox").style.display = s.mode==="mock"?"":"none";
+  $("bMode").textContent = s.mode==="mock"?"Switch to camera":"Switch to mock";
+  $("bCal").style.display = s.mode==="camera"?"":"none";
+  $("bFocus").textContent = s.focus?"Stop focus":"Start focus"; $("bFocus").classList.toggle("on", s.focus);
+  $("bDuel").style.display = s.duel_url?"":"none";
+  $("who").textContent = s.linked ? `Linked as ${s.linked}` : "Desk not linked yet";
+  $("total").textContent = s.total;
+  $("err").textContent = s.error||"";
+  const g=s.ghost; sprite($("spirit"),g); sprite($("thumb"),g);
+  if(g){ $("gName").textContent=g.name; $("gLvl").textContent=`Lv ${g.level} · ${g.species}${g.stage>1?" (evolved)":""}`;
+    $("gXp").style.width = Math.min(100,(g.xp%100))+"%"; }
+  $("events").innerHTML = (s.recent||[]).map(e=>`<li class="${e.synced?"":"pending"}" title="${e.synced?"Synced to Ghost Duel":"Waiting to sync"}"><span>${esc(e.reason)}</span><span>+${e.points}</span></li>`).join("");
+}
+const esc = t => String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function onEvent(e){
+  if(e.type==="points"){ sfx("points"); }
+  if(e.type==="cleansed"){ sfx("cleanse");
+    $("imgBefore").src = e.before?`/snapshots/${e.before}`:""; $("imgAfter").src = e.after?`/snapshots/${e.after}`:"";
+    $("imgBefore").parentElement.style.display = e.before?"":"none"; $("imgAfter").parentElement.style.display = e.after?"":"none";
+    $("cleanseTxt").textContent = e.text||"You cleaned your desk. +50 points."; if(!$("dCleanse").open) $("dCleanse").showModal(); }
+  if(e.type==="unlocked"){ sfx("lost_soul"); const u=e.soul||{}; sprite($("soulImg"),u);
+    $("soulTxt").textContent = `${u.name||"A Lost Soul"} the ${u.species||"spirit"} drifted out of your clean desk and joined your roster.`;
+    if($("dCleanse").open) $("dCleanse").close(); $("dSoul").showModal(); }
+  if(e.type==="bond_changed"){ sfx("lost_soul"); $("line").textContent = `I'm ${e.ghost.name}. Your ghost now.`; }
+}
+
+/* ---------- wire ---------- */
+function connect(){
+  const ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage = m => { const d=JSON.parse(m.data); if(d.state) render(d.state); if(d.event) onEvent(d.event); };
+  ws.onclose = () => setTimeout(connect, 1000);
+}
+connect();
+const post = (u,b={}) => fetch(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok) throw new Error(j.detail||r.statusText);return j;});
+$("mockSlider").oninput = e => post("/api/mock_score",{score:+e.target.value});
+$("bMode").onclick = () => post("/api/toggle_mode");
+$("bFocus").onclick = () => post("/api/focus",{on:!S.focus}).catch(e=>$("err").textContent=e.message);
+$("bCal").onclick = () => post("/api/calibrate").then(()=>$("err").textContent="Calibrated. Your ghost knows your desk now.").catch(e=>$("err").textContent=e.message);
+$("bDuel").onclick = () => post("/api/open_duel");
+$("bLink").onclick = () => { $("linkErr").textContent=""; $("codeIn").value=""; $("dLink").showModal(); };
+$("bLinkCancel").onclick = () => $("dLink").close();
+$("fLink").onsubmit = ev => { ev.preventDefault(); post("/api/link",{code:$("codeIn").value})
+  .then(r=>{ $("dLink").close(); $("line").textContent=`Linked as ${r.name}.`; sfx("chime"); })
+  .catch(e=>$("linkErr").textContent=e.message); };
+</script>
+</body>
+</html>

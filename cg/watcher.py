@@ -1,0 +1,255 @@
+"""Desk watcher: mess score -> haunt level -> points, served to the browser UI over /ws."""
+import asyncio
+import json
+import os
+import random
+import threading
+import time
+import webbrowser
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+
+from cg.config import ROOT, DATA
+from cg.levels import LevelTracker
+from cg.notify import post_ghost_bg
+
+STATIC = os.path.join(ROOT, "static")
+SNAPS = os.path.join(DATA, "snapshots")
+
+
+class State:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.mode = "camera" if cfg.camera else "mock"
+        self.mock_score = 10.0
+        self.score = 0.0
+        self.level = 0
+        self.valid = True
+        self.reason = "ok"
+        self.ghost = None          # bonded ghost dict from Ghost Duel
+        self.linked_name = ""
+        self.error = ""
+        self.calm = False
+        self.engine = None         # PointsEngine (task 4)
+        self.sync = None           # SyncWorker (task 5)
+        self.client = None         # GameClient (task 5)
+        self.camera = None
+        self.frame = None          # latest camera frame (BGR)
+        self.ref = None            # calibration frame
+        self.loop = None           # server asyncio loop
+        self.queues = set()
+        self.lock = threading.Lock()
+
+    # --- push to browser -------------------------------------------------
+    def broadcast(self, event):
+        if not self.loop:
+            return
+        for q in list(self.queues):
+            self.loop.call_soon_threadsafe(q.put_nowait, event)
+
+    def snapshot(self):
+        eng = self.engine
+        return {
+            "score": round(self.score, 1), "level": self.level, "valid": self.valid,
+            "reason": self.reason, "mode": self.mode, "calm": self.calm,
+            "total": eng.ledger.total() if eng else 0,
+            "recent": eng.ledger.recent(10) if eng else [],
+            "focus": bool(eng and eng.focus_since),
+            "ghost": self.ghost, "linked": self.linked_name, "error": self.error,
+            "calibrated": self.ref is not None,
+            "duel_url": self.duel_url(),
+        }
+
+    def duel_url(self):
+        c = self.cfg
+        if not c.player_id:
+            return ""
+        return f"{c.game_url}/?player={c.player_id}&t={c.login_token}"
+
+    # --- one tick of the desk loop -------------------------------------
+    def read_score(self):
+        """-> (score, valid, reason, frame). Mock never touches OpenCV."""
+        if self.mode == "mock":
+            return max(0.0, min(100.0, self.mock_score + random.uniform(-2, 2))), True, "ok", None
+        from cg import vision, anticheat
+        if self.camera is None:
+            self.camera = vision.Camera(self.cfg.camera)
+        frame = self.camera.read()
+        if frame is None:
+            return self.score, False, "camera offline", None
+        ok, reason = anticheat.check_frame(frame, self.ref, self.cfg)
+        if not ok:
+            return self.score, False, reason, frame
+        return vision.mess_score(frame), True, "ok", frame
+
+
+def run_loop(state, stop, period=0.5):
+    tracker = LevelTracker(state.cfg.level_bands)
+    last_level = None
+    was_valid = True
+    while not stop.is_set():
+        now = time.time()
+        try:
+            score, valid, reason, frame = state.read_score()
+        except Exception as e:  # never let the camera kill the program
+            score, valid, reason, frame = state.score, False, f"camera error: {e}", None
+        state.valid, state.reason = valid, reason
+        if frame is not None:
+            state.frame = frame
+        if valid:
+            state.score = score
+            state.level = tracker.update(score, now)
+        if valid != was_valid:
+            post_ghost_bg("/event", {"type": "ok" if valid else "suspicious", "text": reason},
+                          state.cfg.ghost_port)
+            was_valid = valid
+        level = 0 if state.calm else state.level
+        if level != last_level:
+            post_ghost_bg("/haunt", {"level": level}, state.cfg.ghost_port)
+            last_level = level
+        if state.engine:
+            try:
+                state.engine.tick(now, state.score, state.level, valid, state.frame)
+            except Exception as e:
+                state.error = f"points error: {e}"
+        stop.wait(period)
+
+
+def make_app(state):
+    app = FastAPI(title="Clutterghast")
+
+    @app.on_event("startup")
+    async def _grab_loop():
+        state.loop = asyncio.get_running_loop()
+
+    @app.get("/")
+    def index():
+        return FileResponse(os.path.join(STATIC, "index.html"))
+
+    @app.websocket("/ws")
+    async def ws(sock: WebSocket):
+        await sock.accept()
+        state.loop = asyncio.get_running_loop()
+        q = asyncio.Queue()
+        state.queues.add(q)
+        try:
+            while True:
+                await sock.send_text(json.dumps({"state": state.snapshot()}))
+                try:
+                    while True:
+                        ev = await asyncio.wait_for(q.get(), timeout=0.5)
+                        await sock.send_text(json.dumps({"event": ev}))
+                except asyncio.TimeoutError:
+                    pass
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            state.queues.discard(q)
+
+    @app.post("/api/mock_score")
+    def mock_score(body: dict):
+        state.mock_score = float(body.get("score", 0))
+        return {"ok": True}
+
+    @app.post("/api/toggle_mode")
+    def toggle_mode():
+        return {"ok": True, "mode": toggle(state)}
+
+    @app.post("/api/calm")
+    def calm():
+        state.calm = not state.calm
+        return {"ok": True, "calm": state.calm}
+
+    @app.post("/api/calibrate")
+    def calibrate():
+        if state.frame is None:
+            raise HTTPException(400, "No camera frame yet. Start camera mode first.")
+        state.ref = state.frame.copy()
+        os.makedirs(DATA, exist_ok=True)
+        import cv2
+        cv2.imwrite(os.path.join(DATA, "reference.jpg"), state.ref)
+        return {"ok": True}
+
+    @app.post("/api/focus")
+    def focus(body: dict):
+        if not state.engine:
+            raise HTTPException(503, "points not ready")
+        state.engine.set_focus(bool(body.get("on")), time.time())
+        return {"ok": True}
+
+    @app.post("/api/boost")
+    def boost():
+        return {"ok": demo_boost(state)}
+
+    @app.post("/api/link")
+    def link(body: dict):
+        if not state.client:
+            raise HTTPException(503, "sync not ready")
+        from cg.game import GameError
+        try:
+            res = state.client.link(str(body.get("code", "")).strip())
+        except GameError as e:
+            msg = {404: "That code is invalid or expired.", 401: "Desk secret rejected."}.get(
+                e.status, "Could not reach Ghost Duel.")
+            raise HTTPException(e.status if e.status in (401, 404) else 502, msg)
+        state.cfg.player_id, state.cfg.login_token = res["player_id"], res["login_token"]
+        state.linked_name = res.get("name", "")
+        state.error = ""
+        if state.cfg.path:
+            state.cfg.save()
+        refresh_player(state)
+        return {"ok": True, "name": state.linked_name}
+
+    @app.post("/api/open_duel")
+    def open_duel():
+        url = state.duel_url() or state.cfg.game_url
+        webbrowser.open(url)
+        return {"ok": True, "url": url}
+
+    @app.get("/snapshots/{name}")
+    def snap(name: str):
+        p = os.path.join(SNAPS, os.path.basename(name))
+        if not os.path.exists(p):
+            raise HTTPException(404)
+        return FileResponse(p)
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    return app
+
+
+def toggle(state):
+    state.mode = "mock" if state.mode == "camera" else "camera"
+    if state.mode == "camera" and not state.cfg.camera:
+        state.cfg.camera = "0"
+    return state.mode
+
+
+def demo_boost(state):
+    if state.engine:
+        state.engine.force_cleanse(time.time(), state.frame)
+        return True
+    return False
+
+
+def refresh_player(state):
+    """Pull the bonded ghost from Ghost Duel; tell your ghost if it changed."""
+    if not (state.client and state.cfg.player_id):
+        return
+    p = state.client.get_player()
+    if not p:
+        return
+    state.linked_name = p.get("name", state.linked_name)
+    set_ghost(state, p.get("bonded_ghost"))
+
+
+def set_ghost(state, g):
+    if not g:
+        return
+    old = state.ghost
+    state.ghost = g
+    post_ghost_bg("/ghost", g, state.cfg.ghost_port)
+    if old and any(old.get(k) != g.get(k) for k in ("id", "species", "stage")):
+        post_ghost_bg("/event", {"type": "bond_changed", "text": g.get("name", "")}, state.cfg.ghost_port)
+        state.broadcast({"type": "bond_changed", "ghost": g})
