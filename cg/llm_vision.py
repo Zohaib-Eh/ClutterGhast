@@ -33,6 +33,8 @@ def _local():
 
 
 def available():
+    if os.environ.get("CG_LLM") != "1":         # opt-in: on this laptop the local model runs on CPU, ~10 s/frame
+        return False
     if _local():
         return True
     if not os.environ.get("ANTHROPIC_API_KEY") and os.path.isfile(KEY_FILE):
@@ -81,7 +83,7 @@ class Scorer:
             time.sleep(max(0.0, EVERY - (time.time() - t)))
 
     def _ask(self, frame):
-        small = cv2.resize(frame, (768, int(768 * frame.shape[0] / frame.shape[1])))
+        small = cv2.resize(frame, (512, int(512 * frame.shape[0] / frame.shape[1])))
         jpg = base64.standard_b64encode(cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 80])[1]).decode()
         if self.local:
             text = self._ask_local(jpg)
@@ -96,9 +98,9 @@ class Scorer:
     def _ask_local(self, jpg):
         import urllib.request
         body = json.dumps({"model": LOCAL, "prompt": PROMPT, "images": [jpg], "stream": False,
-                           "format": "json", "options": {"temperature": 0}}).encode()
+                           "format": "json", "options": {"temperature": 0, "num_ctx": 2048}, "keep_alive": "30m"}).encode()
         req = urllib.request.Request(OLLAMA + "/api/generate", body, {"content-type": "application/json"})
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=180) as r:
             return json.load(r)["response"]
 
     def _ask_claude(self, jpg):
