@@ -22,6 +22,8 @@ copy config.example.json config.json
 ```
 
 Set `GAME_URL` and `HD_SECRET` in `config.json`. The file is gitignored.
+For the real Ghost Duel use its public URL, or `http://127.0.0.1:8799` when its desktop build runs on
+the same PC. Link with the 6-digit code the game shows (`000000` for the demo player).
 `player_id` and `login_token` are filled in when you link your desk.
 
 ## Run

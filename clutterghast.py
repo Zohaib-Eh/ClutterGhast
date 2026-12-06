@@ -40,7 +40,8 @@ def on_points_event(state, e):
 def on_unlock(state, souls):
     """A Lost Soul came back with a points response."""
     from cg.notify import post_ghost_bg
-    for soul in souls:
+    from cg.watcher import soul_of
+    for soul in map(soul_of, souls):
         state.broadcast({"type": "unlocked", "soul": soul})
         post_ghost_bg("/event", {"type": "unlocked", "text": soul.get("name", "a Lost Soul"),
                                  "soul": soul}, state.cfg.ghost_port)

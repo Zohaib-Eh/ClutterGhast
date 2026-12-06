@@ -213,6 +213,8 @@ def make_app(state):
         state.error = ""
         if state.cfg.path:
             state.cfg.save()
+        if res.get("bonded_ghost"):
+            set_ghost(state, res["bonded_ghost"])     # Ghost Duel sends it with the link: show it now
         refresh_player(state)
         return {"ok": True, "name": state.linked_name}
 
@@ -248,6 +250,13 @@ def demo_boost(state):
         state.engine.force_cleanse(time.time(), state.frame)
         return True
     return False
+
+
+def soul_of(u):
+    """Ghost Duel 'unlocked' entries: Lost Soul objects, or milestone ids like 'first_cleanse'."""
+    if isinstance(u, dict):
+        return u
+    return {"name": str(u).replace("_", " ").title()}
 
 
 def refresh_player(state):

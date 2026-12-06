@@ -38,6 +38,8 @@ class GameClient:
     def post_points(self, ev):
         body = {"player_id": self.cfg.player_id or ev.get("player_id"), "points": ev["points"],
                 "reason": ev["reason"], "source": "clutterghast", "event_id": ev["event_id"], "kind": ev["kind"]}
+        if ev.get("streak_days"):
+            body["streak_days"] = int(ev["streak_days"])
         r = self.http.post(f"{self.cfg.game_url}/api/points", json=body, headers=self._h())
         try:
             return r.status_code, r.json()
@@ -74,6 +76,8 @@ class SyncWorker:
         rows = self.ledger.unsynced()
         for r in rows:
             if r["kind"] not in BATCHED:
+                if r["kind"] == "streak":
+                    r = {**r, "streak_days": int(self.ledger.meta_get("streak_day", "1"))}
                 out.append(([r["event_id"]], r))
         for kind in BATCHED:
             group = [r for r in rows if r["kind"] == kind]

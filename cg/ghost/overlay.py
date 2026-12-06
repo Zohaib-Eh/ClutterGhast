@@ -37,6 +37,15 @@ LINES = {
 SFX = os.path.join(ROOT, "static", "sfx")
 
 
+def xp_frac(g):
+    """XP bar fill. Ghost Duel sends xp_to_next (XP still needed); the mock doesn't (100 XP per level)."""
+    xp = g.get("xp") or 0
+    if g.get("xp_to_next") is not None:
+        total = xp + g["xp_to_next"]
+        return xp / total if total else 0
+    return (xp % 100) / 100
+
+
 class Sound:
     """mp3/wav through QtMultimedia. Silent if the backend isn't there."""
 
@@ -587,4 +596,4 @@ class GhostOverlay(QWidget):
         p.setBrush(QColor(255, 255, 255, 30))
         p.drawRoundedRect(bar, 2, 2)
         p.setBrush(QColor(MOSS))
-        p.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * ((g.get("xp", 0) % 100) / 100), 5), 2, 2)
+        p.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * xp_frac(g), 5), 2, 2)

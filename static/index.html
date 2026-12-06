@@ -179,7 +179,8 @@ document.addEventListener("click",()=>AC.resume(),{once:true});
 
 /* ---------- render ---------- */
 function sprite(el, g, fi=0, scale=1){
-  if(g&&g.sprite_url){ el.style.backgroundImage=`url("${g.sprite_url}")`;
+  const src = g && (g.sprite_url || (g.species && `/static/ghosts/sprites/${g.species}.png`));
+  if(src){ el.style.backgroundImage=`url("${src}")`;
     el.style.backgroundSize=`${400*1}% 100%`; el.style.backgroundPosition=`${fi*33.333}% 0`; }
   else { el.style.backgroundImage="url('/static/ghosts/sprites/glim.png')"; el.style.backgroundSize="400% 100%"; el.style.backgroundPosition="0 0"; }
 }
@@ -207,7 +208,8 @@ function render(s){
   $("err").textContent = s.error||"";
   const g=s.ghost; sprite($("spirit"),g); sprite($("thumb"),g);
   if(g){ $("gName").textContent=g.name; $("gLvl").textContent=`Lv ${g.level} Â· ${g.species}${g.stage>1?" (evolved)":""}`;
-    $("gXp").style.width = Math.min(100,(g.xp%100))+"%"; }
+    const xpf = g.xp_to_next!=null ? (g.xp||0)/(((g.xp||0)+g.xp_to_next)||1) : ((g.xp||0)%100)/100;
+    $("gXp").style.width = Math.round(Math.min(1,xpf)*100)+"%"; }
   $("events").innerHTML = (s.recent||[]).map(e=>`<li class="${e.synced?"":"pending"}" title="${e.synced?"Synced to Ghost Duel":"Waiting to sync"}"><span>${esc(e.reason)}</span><span>+${e.points}</span></li>`).join("");
 }
 const esc = t => String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
