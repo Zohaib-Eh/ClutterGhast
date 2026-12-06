@@ -53,8 +53,11 @@ Quit with **Ctrl+Alt+Q**.
    Move the mouse hard to fight it off.
    Your ghost only attacks while you're using the mouse or keyboard.
 4. Drop the slider to 0, or press **Ctrl+Alt+Shift+B** (demo boost). You get the cleanse fanfare, +50, then **Lost Soul found!**
-5. Let go of the mouse for 10 s. Your ghost takes the cursor, draws a heart, tells you what you earned, then
-   opens `~/ClutterghastDemo` and sorts it. Ctrl+Alt+U undoes it. Ctrl+Alt+T twice also tidies, with a preview.
+5. Let go of the mouse for 10 s. Your ghost takes the cursor, draws a heart and tells you what you earned.
+   Then the tidy board opens: your messy `~/ClutterghastDemo` as a pile of files, and your ghost carries each
+   one into its folder with the cursor. Every drop really moves the file. Ctrl+Alt+U undoes it.
+   Or press Ctrl+Alt+T (shows the mess), then Ctrl+Alt+T again (your ghost tidies it). Hands off while it works:
+   touching the mouse or keyboard stops it.
 6. To simulate a re-bond in Ghost Duel, run the command below. Your ghost swaps within 30 s.
    `curl -X POST localhost:8090/debug/bond -H "content-type: application/json" -d "{\"ghost_id\":\"g2\"}"`
 

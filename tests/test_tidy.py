@@ -72,3 +72,25 @@ def test_demo_folder_is_really_messy(tmp_path):
     assert pics and all(cv2.imread(os.path.join(d, n)) is not None for n in pics)   # real thumbnails
     p = tidy.preview(d)
     assert len(p["moves"]) == len(names)
+
+
+def test_tidy_run_moves_one_file_per_step_and_undo_covers_them(demo):
+    run = tidy.TidyRun(str(demo))
+    names = [n for n, _ in run.moves]
+    assert run.left == 6
+    dst = run.step(names[0])
+    assert os.path.exists(os.path.join(demo, dst)) and run.left == 5
+    run.step(names[1])
+    assert tidy.undo(str(demo))["restored"] == 2
+    assert os.path.exists(demo / names[0]) and os.path.exists(demo / names[1])
+
+
+def test_tidy_run_refuses_without_marker(tmp_path):
+    (tmp_path / "a.png").write_text("x")
+    with pytest.raises(tidy.TidyError):
+        tidy.TidyRun(str(tmp_path))
+
+
+def test_tidy_run_step_unknown_file_is_noop(demo):
+    run = tidy.TidyRun(str(demo))
+    assert run.step("not-there.txt") is None and run.left == 6

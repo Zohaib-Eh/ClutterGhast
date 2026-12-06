@@ -112,7 +112,7 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
             ghost.say("Bye for now.")
             QTimer.singleShot(400, app.quit)
         elif name == "tidy":
-            tidy_key()
+            ghost.tidy_key()
         elif name == "undo":
             tidy_key(undo=True)
         elif name == "mode":

@@ -20,7 +20,9 @@ from PyQt6.QtWidgets import QWidget
 from cg.config import DATA, ROOT
 from cg import tidy
 from cg.ghost import sprites
+from cg.ghost.boardplan import BoardPlan
 from cg.ghost.brain import HeartPlan, decide, idle_seconds
+from cg.ghost.tidyboard import open_board
 from cg.ghost.haunt import DragPlan, user_broke
 
 W, H = 320, 200                 # overlay window size
@@ -98,6 +100,9 @@ class GhostOverlay(QWidget):
         self.away_since = None          # wall-clock time you went idle
         self.points_since = None        # ledger.points_since, set by the launcher
         self.trail = []                 # heart sparkles (global x, y, t)
+        self.board = None               # tidy board window
+        self.board_run = None           # its TidyRun
+        self.board_armed = 0.0          # Ctrl+Alt+T pressed once: second press until this time runs it
         hx, hy = self._home()
         self.gpos = QPointF(hx, hy)
         self.said.connect(lambda t: self.say(t, voice=True))
@@ -232,6 +237,8 @@ class GhostOverlay(QWidget):
         if isinstance(self.plan, HeartPlan) and idle < now - self.plan.t0:
             self.plan = None              # you're back: drop everything, fly home
             self.say("Oh! You're back.")
+        if isinstance(self.plan, BoardPlan) and now - self.plan.t0 > 0.6 and idle < now - self.plan.t0 - 0.4:
+            self._board_stop()            # you touched something: stop, keep what's sorted
         if self.plan:
             self._run_plan(now, c)
         else:
@@ -263,8 +270,99 @@ class GhostOverlay(QWidget):
         self.move(int(x), int(y))
         self.update()
 
+    # ------------------------------------------------------------ tidy board
+    def tidy_key(self):
+        """Ctrl+Alt+T: first press shows the mess, second press lets your ghost tidy it."""
+        now = time.monotonic()
+        if self.level > 2:
+            self.say("Clean your desk first.", voice=True)
+            return
+        if self.plan:
+            return
+        if self.board and now < self.board_armed:
+            self._board_start()
+            return
+        if not self._board_open():
+            return
+        self.board.prompt = "Press Ctrl+Alt+T again to let me tidy"
+        self.board_armed = now + 60
+        self.say(f"Look at this mess: {self.board_run.left} files. Press Ctrl+Alt+T again and I'll sort them.",
+                 voice=True)
+
+    def _board_open(self):
+        if self.board:
+            return True
+        try:
+            self.board_run, self.board = open_board(self.cfg.demo_dir)
+        except tidy.TidyError as e:
+            self.say(str(e))
+            return False
+        if not self.board:
+            self.say("Nothing to tidy. Your files are already sorted.")
+            return False
+        self.board.show()
+        self.raise_()                     # your ghost stays above the board
+        return True
+
+    def _board_start(self):
+        if not self._board_open():
+            return
+        self.board.prompt = ""
+        self.board_armed = 0.0
+        c = QCursor.pos()
+        self.plan = BoardPlan(self.board.items_global(), (c.x(), c.y()), time.monotonic())
+        self.plan_began, self.last_set = True, None
+        self.say("Watch this.", secs=1.5)
+
+    def _board_close(self, delay_ms=0):
+        b, self.board, self.board_run = self.board, None, None
+        if b:
+            QTimer.singleShot(delay_ms, b.close)
+
+    def _board_stop(self):
+        moved = len(self.board_run.done) if self.board_run else 0
+        self.plan = None
+        self._board_close(1200)
+        self.say(f"Okay, okay, you're back. I sorted {moved}. Ctrl+Alt+U undoes it.")
+        self.next_haunt = time.monotonic() + 8
+
+    def _run_board(self, now, c):
+        p = self.plan
+        tgt = p.cursor_target(now)
+        if tgt:
+            if self.last_set and user_broke(self.last_set, c):
+                self._board_stop()
+                return
+            QCursor.setPos(int(tgt[0]), int(tgt[1]))
+            self.last_set = (int(tgt[0]), int(tgt[1]))
+        for name in p.poll(now):
+            if self.board_run:
+                self.board_run.step(name)
+            if self.board:
+                self.board.drop(name)
+            self.sound.sfx("points", 0.25)
+        ph = p.phase(now)
+        if self.board:
+            self.board.set_state(p.holding(now), tgt)
+            self.board.finished = ph in ("outro", "done")
+        if ph == "outro" and not getattr(p, "cheered", False):
+            p.cheered = True
+            self.anim = ("celebrate", now, 2.0)
+            self.sound.sfx("cleanse", 0.7)
+        if ph == "done":
+            n = len(self.board_run.done) if self.board_run else 0
+            self.plan = None
+            self._board_close()
+            self.say(f"All tidy! I sorted {n} files. Ctrl+Alt+U to undo.", voice=True)
+            return
+        cx, cy = tgt if tgt else c
+        self.gpos = QPointF(cx, cy + self.size * 1.05)    # dangle from the cursor while carrying
+
     def _run_plan(self, now, c):
         p = self.plan
+        if isinstance(p, BoardPlan):
+            self._run_board(now, c)
+            return
         ph = p.phase(now)
         if ph == "grab" and not getattr(p, "grumbled", False):
             p.grumbled = True
@@ -298,20 +396,15 @@ class GhostOverlay(QWidget):
         self.say(f"While you were away you earned {pts} points. Have a heart." if pts
                  else "Your desk stayed tidy. Have a heart.", voice=True)
 
-        def work():
+        def tidy_while_away():                            # then carry the mess into folders
+            if self.plan or self.level > 2 or idle_seconds() < 3:
+                return
             try:
-                pv = tidy.preview(self.cfg.demo_dir)
-                if not pv["moves"]:
-                    return
-                if os.name == "nt":
-                    os.startfile(pv["dir"])               # let them watch it happen
-                time.sleep(2.5)
-                r = tidy.apply(self.cfg.demo_dir, pv["token"])
-                time.sleep(2.0)
-                self.said.emit(f"I tidied {r['moved']} files while you were away. Ctrl+Alt+U to undo.")
-            except Exception:
+                if tidy.TidyRun(self.cfg.demo_dir).moves:
+                    self._board_start()
+            except tidy.TidyError:
                 pass
-        threading.Thread(target=work, daemon=True).start()
+        QTimer.singleShot(3000, tidy_while_away)
 
     def _end_plan(self, now, broke=False):
         tug = self.plan.tug
@@ -333,7 +426,7 @@ class GhostOverlay(QWidget):
         if now < self.hit_until:
             return "hit"
         ph = self.plan.phase(now) if self.plan else None
-        if ph in ("drag", "trace", "take"):
+        if ph in ("drag", "trace", "take", "carry", "intro"):
             return "drag"                                # dangling sway while it has your cursor
         if ph in ("lock", "swoop", "grab"):
             return "attack"

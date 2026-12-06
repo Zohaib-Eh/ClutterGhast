@@ -155,3 +155,30 @@ def make_demo(d):
             with open(p, "w", encoding="utf-8") as f:
                 f.write(f"clutterghast demo file: {n}")
     return d
+
+
+class TidyRun:
+    """One file at a time, so your ghost can carry each into its folder. Undo covers whatever moved."""
+
+    def __init__(self, d):
+        self.dir = _check(d)
+        self.moves = [(n, rel) for n, rel in preview(self.dir)["moves"]]
+        self.done = []
+
+    @property
+    def left(self):
+        moved = {n for _, n in self.done}
+        return sum(1 for n, _ in self.moves if n not in moved)
+
+    def step(self, name):
+        rel = dict(self.moves).get(name)
+        src = os.path.join(self.dir, name)
+        if not rel or not os.path.isfile(src) or any(n == name for _, n in self.done):
+            return None
+        dst = _free(os.path.join(self.dir, rel))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.move(src, dst)                          # move, never delete
+        self.done.append([os.path.relpath(dst, self.dir), name])
+        with open(os.path.join(self.dir, UNDO), "w", encoding="utf-8") as f:
+            json.dump(self.done, f)
+        return os.path.relpath(dst, self.dir)
