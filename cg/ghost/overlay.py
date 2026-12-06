@@ -204,11 +204,14 @@ class GhostOverlay(QWidget):
     def _run_plan(self, now, c):
         p = self.plan
         ph = p.phase(now)
+        if ph == "grab" and not getattr(p, "grumbled", False):
+            p.grumbled = True
+            self.sound.sfx("grumble")
         if ph == "drag":
             if not self.plan_began:
                 p.begin_drag(c)
                 self.plan_began = True
-                self.sound.sfx("grumble")
+                self.sound.sfx("swoop")
             elif self.last_set and user_broke(self.last_set, c):
                 self._end_plan(now, broke=True)          # you fought it off
                 return

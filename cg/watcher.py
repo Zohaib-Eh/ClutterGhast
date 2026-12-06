@@ -82,7 +82,10 @@ class State:
         ok, reason = anticheat.check_frame(frame, self.ref, self.cfg)
         if not ok:
             return self.score, False, reason, frame
-        return vision.mess_score(frame), True, "ok", frame
+        score = vision.mess_score(frame)
+        if score is None:
+            return self.score, False, "warming up", frame
+        return score, True, "ok", frame
 
 
 def run_loop(state, stop, period=0.5):
@@ -101,7 +104,7 @@ def run_loop(state, stop, period=0.5):
         if valid:
             state.score = score
             state.level = tracker.update(score, now)
-        if valid != was_valid:
+        if valid != was_valid and reason != "warming up":
             post_ghost_bg("/event", {"type": "ok" if valid else "suspicious", "text": reason},
                           state.cfg.ghost_port)
             was_valid = valid

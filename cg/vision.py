@@ -17,6 +17,7 @@ class Camera:
         self.frame = None
         self.stamp = 0.0
         threading.Thread(target=self._run, daemon=True, name="camera").start()
+        threading.Thread(target=_yolo, daemon=True, name="yolo-warmup").start()
 
     def _open(self):
         s = str(self.src).strip()
@@ -43,9 +44,21 @@ class Camera:
 
 _model = None
 _model_failed = False
+_lock = threading.Lock()
+
+
+def _loading():
+    return _lock.locked()
 
 
 def _yolo():
+    global _model, _model_failed
+    with _lock:
+        _load()
+    return _model
+
+
+def _load():
     global _model, _model_failed
     if _model is None and not _model_failed:
         try:
@@ -54,12 +67,13 @@ def _yolo():
         except Exception as e:
             print(f"[clutterghast] YOLO unavailable ({e}); using edge-density mess score")
             _model_failed = True
-    return _model
 
 
 def mess_score(frame):
     """0..100. YOLO: objects that aren't people, plus how much desk they cover."""
-    m = _yolo()
+    if _model is None and not _model_failed and _loading():
+        return None                  # YOLO still loading: don't mix two scoring scales
+    m = _model if _model is not None else _yolo()
     h, w = frame.shape[:2]
     if m is not None:
         r = m.predict(frame, imgsz=480, conf=0.25, verbose=False)[0]

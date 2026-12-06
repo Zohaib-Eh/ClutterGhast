@@ -1,0 +1,12 @@
+{
+  "GAME_URL": "http://127.0.0.1:8090",
+  "HD_SECRET": "dev-secret",
+  "camera": "",
+  "frame_w": 64,
+  "frame_h": 64,
+  "demo_dir": "~/ClutterghastDemo",
+  "level_bands": [15, 30, 45, 60, 80],
+  "dark_thresh": 35,
+  "var_thresh": 150,
+  "sim_thresh": 0.35
+}

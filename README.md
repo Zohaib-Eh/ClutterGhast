@@ -1,0 +1,131 @@
+# Clutterghast (desktop)
+
+Your desk makes your ghost. A camera scores how messy your real desk is. Your ghost lives on your PC
+desktop beside the cursor:
+
+- **Tidy desk:** it's a helper. It tidies your PC files and cheers you on.
+- **Messy desk:** it haunts you. At haunt level 5 it swoops in, grabs your cursor and drags it.
+- **Cleaning up:** earns points that sync to Ghost Duel, where the same ghost grows.
+
+## Install (Windows, Python 3.11+)
+
+```bat
+cd ClutterGhast
+python -m pip install -r requirements.txt
+copy config.example.json config.json
+```
+
+Set `GAME_URL` and `HD_SECRET` in `config.json`. The file is gitignored.
+`player_id` and `login_token` are filled in when you link your desk.
+
+## Run
+
+| What | Command |
+|---|---|
+| Demo fallback, fully offline (fake mess, mock Ghost Duel) | `clutterghast.bat --mock --mock-game` |
+| Fake mess, real Ghost Duel at `GAME_URL` | `clutterghast.bat --mock` |
+| DroidCam phone camera | `clutterghast.bat --camera http://PHONE_IP:4747/video` |
+| Webcam | `clutterghast.bat --camera 0` |
+| Mock Ghost Duel alone (port 8090) | `python mock_game_server.py` |
+
+This one process runs three things:
+
+- the desk UI at http://127.0.0.1:8000, which opens automatically;
+- your ghost overlay;
+- your ghost's local API on :8765.
+
+Quit with **Ctrl+Alt+Q**.
+
+### Stage run-through (mock)
+
+1. Start `clutterghast.bat --mock --mock-game`.
+2. In the desk UI, click **Link your desk** and enter `000000`. Your ghost swaps to Wispy, cries and introduces itself.
+3. Drag the mess slider up, or press Ctrl+Alt+3, 4 or 5:
+   - level 3: your ghost refuses to help;
+   - level 4: it glitches and tugs your cursor;
+   - level 5: it grabs your cursor and drags it.
+   Move the mouse hard to fight it off.
+4. Drop the slider to 0, or press **Ctrl+Alt+Shift+B** (demo boost). You get the cleanse fanfare, +50, then **Lost Soul found!**
+5. Press Ctrl+Alt+T twice: your ghost previews, then sorts `~/ClutterghastDemo`. Ctrl+Alt+U undoes it.
+6. To simulate a re-bond in Ghost Duel, run the command below. Your ghost swaps within 30 s.
+   `curl -X POST localhost:8090/debug/bond -H "content-type: application/json" -d "{\"ghost_id\":\"g2\"}"`
+
+### Camera mode
+
+1. Point the camera at your desk and click **Calibrate camera**. This saves the reference frame.
+2. Frames don't count while the camera is covered, pointed at a blank wall, or turned away from your desk.
+   - The UI shows "Camera blocked", and your ghost squints at you.
+   - The thresholds are `dark_thresh`, `var_thresh` and `sim_thresh` in config.
+3. The first camera start loads YOLOv8n, which takes about 30 s ("warming up").
+4. Ctrl+Alt+M switches between camera and mock mid-demo.
+
+## Hotkeys
+
+| Keys | Does |
+|---|---|
+| Ctrl+Alt+Q | Quit everything |
+| Ctrl+Alt+T | Tidy: preview, then press again to confirm (only at haunt level 0–2) |
+| Ctrl+Alt+U | Undo the last tidy |
+| Ctrl+Alt+M | Camera / mock mode |
+| Ctrl+Alt+C | Calm mode (no haunting) |
+| Ctrl+Alt+D | Hide / show your ghost |
+| Ctrl+Alt+Space | Your ghost reads out your status |
+| Ctrl+Alt+0…5 | Mock mode: jump to that haunt level |
+| Ctrl+Alt+Shift+B | Demo boost: force a cleanse (hidden) |
+
+You can also escape a cursor grab by:
+
+- moving the mouse against it;
+- Ctrl+Alt+C;
+- Ctrl+Alt+Q.
+
+Your ghost only ever moves the cursor. It never clicks or types.
+
+## Points
+
+| Kind | Rule |
+|---|---|
+| clean_minutes | 1 per full minute at haunt level 0–1 |
+| cleanse | 50 when the mess drops 30+ within 60 s (5 min cooldown); saves before/after photos |
+| streak | 25 × streak day (max 5), on the first clean minute of each day |
+| focus | 1 per minute of a focus session (Start focus in the UI) |
+
+- **Ledger:** `data/ledger.db` (SQLite).
+- **Syncing:** cleanses and streaks sync straight away. Clean minutes and focus minutes are batched every 5 min.
+- **Errors:** offline retries back off, and a 429 pauses syncing until midnight.
+
+## Local API (your ghost, :8765)
+
+- `POST /haunt {"level": 0-5}`
+- `POST /event {"type": "cleansed"|"unlocked"|"points"|"bond_changed", "text": "..."}`
+- `POST /ghost {GHOST}`
+- `POST /tidy {}` returns a preview and a token. `{"token": ...}` applies it. `{"undo": true}` undoes it.
+
+The Ghost Duel desktop app can call these directly.
+
+## Tests
+
+```bat
+python -m pytest -q
+```
+
+## Sound
+
+Generate the sound effects once with Mirelo. The clips land in `static/sfx/`; commit them.
+Without them, the desk UI uses synth beeps.
+
+```bat
+set MIRELO_API_KEY=...
+python scripts\gen_sfx.py
+```
+
+The key is only read from the environment. Clutterghast never calls Mirelo at runtime.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Port 8000, 8765 or 8090 is busy | Close the old run with Ctrl+Alt+Q or Task Manager, or change `watcher_port` / `ghost_port` in config |
+| DroidCam won't open | The phone and PC must be on the same Wi-Fi. Open the URL in a browser first. Try `/mjpegfeed` instead of `/video` |
+| No voice | edge-tts needs internet. The speech bubbles still work |
+| Your ghost isn't visible | Press Ctrl+Alt+D. On a second screen, it follows the cursor there |

@@ -192,7 +192,7 @@ function render(s){
   $("spirit").classList.toggle("shake", lv>=4);
   $("spirit").classList.toggle("squint", !s.valid);
   $("blocked").classList.toggle("on", !s.valid);
-  if(!s.valid) $("blocked").textContent = s.reason==="camera offline" ? "Camera offline. Check the DroidCam app and Wi-Fi." : `Camera blocked (${s.reason}). Your ghost can't see your desk, so nothing counts until it can.`;
+  if(!s.valid) $("blocked").textContent = s.reason==="camera offline" ? "Camera offline. Check the DroidCam app and Wi-Fi." : s.reason==="warming up" ? "Your ghost is learning to see (loading the object detector)…" : `Camera blocked (${s.reason}). Your ghost can't see your desk, so nothing counts until it can.`;
   $("mess").style.width=s.score+"%"; $("messTxt").textContent=`Mess ${Math.round(s.score)}`;
   $("lvlTxt").textContent = s.calm ? "Calm mode" : `Haunt level ${lv}`;
   if(lv!==lastLevel){ const L=LINES[lv]; $("line").textContent = !s.valid ? "â€¦I see you. Uncover the camera." : L[Math.floor(Math.random()*L.length)];
