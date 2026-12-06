@@ -17,6 +17,7 @@ from cg.notify import post_ghost_bg
 
 STATIC = os.path.join(ROOT, "static")
 SNAPS = os.path.join(DATA, "snapshots")
+HAUNT_REPOST_S = 5.0       # re-tell your ghost its level, in case it missed a change
 
 
 class State:
@@ -46,7 +47,9 @@ class State:
     def broadcast(self, event):
         if not self.loop:
             return
-        for q in list(self.queues):
+        with self.lock:
+            qs = list(self.queues)
+        for q in qs:
             self.loop.call_soon_threadsafe(q.put_nowait, event)
 
     def snapshot(self):
@@ -90,8 +93,8 @@ class State:
 
 def run_loop(state, stop, period=0.5):
     tracker = LevelTracker(state.cfg.level_bands)
-    last_level = None
-    was_valid = True
+    last_level, last_post = None, 0.0
+    was_suspicious = False
     while not stop.is_set():
         now = time.time()
         try:
@@ -104,14 +107,15 @@ def run_loop(state, stop, period=0.5):
         if valid:
             state.score = score
             state.level = tracker.update(score, now)
-        if valid != was_valid and reason != "warming up":
-            post_ghost_bg("/event", {"type": "ok" if valid else "suspicious", "text": reason},
+        suspicious = reason in ("too dark", "too uniform", "not your desk")   # not Wi-Fi hiccups
+        if suspicious != was_suspicious:
+            post_ghost_bg("/event", {"type": "suspicious" if suspicious else "ok", "text": reason},
                           state.cfg.ghost_port)
-            was_valid = valid
+            was_suspicious = suspicious
         level = 0 if state.calm else state.level
-        if level != last_level:
+        if level != last_level or now - last_post >= HAUNT_REPOST_S:
             post_ghost_bg("/haunt", {"level": level}, state.cfg.ghost_port)
-            last_level = level
+            last_level, last_post = level, now
         if state.engine:
             try:
                 state.engine.tick(now, state.score, state.level, valid, state.frame)
@@ -224,6 +228,9 @@ def make_app(state):
 
 def toggle(state):
     state.mode = "mock" if state.mode == "camera" else "camera"
+    if state.mode == "mock" and state.camera is not None:
+        state.camera.stop()
+        state.camera = None
     if state.mode == "camera" and not state.cfg.camera:
         state.cfg.camera = "0"
     return state.mode

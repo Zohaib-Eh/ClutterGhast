@@ -69,6 +69,8 @@ def apply(d, token):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.move(src, dst)                      # move, never delete
         done.append([os.path.relpath(dst, d), name])
+    if not done:                                   # nothing moved: keep the last undo log
+        return {"moved": 0}
     with open(os.path.join(d, UNDO), "w", encoding="utf-8") as f:
         json.dump(done, f)
     return {"moved": len(done)}
@@ -98,6 +100,8 @@ def undo(d):
 def make_demo(d):
     """Create the demo folder with marker + a messy pile of files (for the stage)."""
     d = os.path.abspath(os.path.expanduser(d))
+    if os.path.isdir(d) and os.listdir(d) and not os.path.exists(os.path.join(d, MARKER)):
+        return d                                   # a real folder: never mark it ourselves
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, MARKER), "a").close()
     for n in ("holiday.png", "meme (3).jpg", "notes final FINAL.txt", "invoice.pdf", "budget.xlsx",

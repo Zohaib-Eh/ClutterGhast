@@ -177,6 +177,9 @@ class GhostOverlay(QWidget):
         return (g.left(), g.top(), g.right(), g.bottom())
 
     def tick(self):
+        if not self.isVisible():          # hidden ghost (Ctrl+Alt+D) never touches the cursor
+            self.plan = None
+            return
         now = time.monotonic()
         cur = QCursor.pos()
         c = (cur.x(), cur.y())

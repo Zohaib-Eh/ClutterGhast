@@ -8,6 +8,9 @@ import numpy as np
 
 from cg.config import ROOT
 
+RETRY_S = 1.0
+TIMEOUT_MS = 3000          # don't let a dead DroidCam stall reconnects for 30 s
+
 
 class Camera:
     """Reads on its own thread and keeps only the newest frame, so MJPEG never lags behind."""
@@ -16,6 +19,7 @@ class Camera:
         self.src = src
         self.frame = None
         self.stamp = 0.0
+        self.alive = True
         threading.Thread(target=self._run, daemon=True, name="camera").start()
         threading.Thread(target=_yolo, daemon=True, name="yolo-warmup").start()
 
@@ -23,18 +27,28 @@ class Camera:
         s = str(self.src).strip()
         if s.isdigit():
             return cv2.VideoCapture(int(s), cv2.CAP_DSHOW if os.name == "nt" else cv2.CAP_ANY)
-        return cv2.VideoCapture(s, cv2.CAP_FFMPEG)
+        return cv2.VideoCapture(s, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, TIMEOUT_MS,
+                                                     cv2.CAP_PROP_READ_TIMEOUT_MSEC, TIMEOUT_MS])
 
     def _run(self):
-        while True:
-            cap = self._open()
-            while cap.isOpened():
-                ok, f = cap.read()
-                if not ok:
-                    break
-                self.frame, self.stamp = f, time.time()
-            cap.release()
-            time.sleep(1.0)          # DroidCam dropped: retry
+        while self.alive:
+            cap = None
+            try:
+                cap = self._open()
+                while self.alive and cap.isOpened():
+                    ok, f = cap.read()
+                    if not ok:
+                        break
+                    self.frame, self.stamp = f, time.time()
+            except Exception as e:
+                print(f"[clutterghast] camera error: {e}")
+            finally:
+                if cap is not None:
+                    cap.release()
+            time.sleep(RETRY_S)      # DroidCam dropped: retry
+
+    def stop(self):
+        self.alive = False
 
     def read(self):
         if self.frame is None or time.time() - self.stamp > 3:

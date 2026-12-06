@@ -76,6 +76,7 @@ class PointsEngine:
         self.history = deque()          # (t, score) for the last CLEANSE_WINDOW seconds
         self.before = None              # (t, score, frame) of the messiest recent moment
         self.last_cleanse = -1e18
+        self.lock = threading.RLock()     # desk loop, hotkeys and the web UI all call in
 
     def _award(self, points, reason, kind, ts):
         row = self.ledger.add(points, reason, kind, ts)
@@ -85,6 +86,10 @@ class PointsEngine:
 
     # ------------------------------------------------------------------
     def tick(self, now, score, level, valid, frame=None):
+        with self.lock:
+            self._tick(now, score, level, valid, frame)
+
+    def _tick(self, now, score, level, valid, frame):
         self._focus(now)
         if not valid:
             self.clean_since = None
@@ -155,6 +160,10 @@ class PointsEngine:
 
     # ------------------------------------------------------------------
     def set_focus(self, on, now):
+        with self.lock:
+            self._set_focus(on, now)
+
+    def _set_focus(self, on, now):
         if on and self.focus_since is None:
             self.focus_since = self.focus_mark = now
         elif not on:
@@ -163,4 +172,5 @@ class PointsEngine:
 
     def force_cleanse(self, now, frame=None):
         """Demo boost: a real cleanse in the ledger, ignoring the cooldown."""
-        self._cleanse(now, frame, CLEANSE_DROP)
+        with self.lock:
+            self._cleanse(now, frame, CLEANSE_DROP)
