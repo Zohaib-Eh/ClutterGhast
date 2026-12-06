@@ -61,7 +61,6 @@ def poll_player(state, stop, every=30):
 def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
     """Qt owns the main thread; everything else is a daemon thread. Ctrl+Alt+Q ends it all."""
     import signal
-    import webbrowser
     import httpx
     from PyQt6.QtCore import QTimer
     from PyQt6.QtWidgets import QApplication
@@ -139,7 +138,10 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
     name = (state.ghost or {}).get("name")
     ghost.say(f"{name} is watching your desk." if name else "Hello. I'm watching your desk.", voice=True)
     if open_ui:
-        webbrowser.open(f"http://127.0.0.1:{cfg.watcher_port}")
+        from cg.webgame import app_window
+        app_window(f"http://127.0.0.1:{cfg.watcher_port}", "1180,820")
+        if state.duel_url():
+            app_window(state.duel_url())                    # Ghost Duel, logged in as your desk's player
     print(f"Desk UI: http://127.0.0.1:{cfg.watcher_port}   Ctrl+Alt+Q to quit")
 
     signal.signal(signal.SIGINT, lambda *_: app.quit())
@@ -174,8 +176,24 @@ def main(argv=None):
     import os
     state.engine = PointsEngine(Ledger(os.path.join(DATA, "ledger.db")), lambda e: on_points_event(state, e),
                                 snap_dir=watcher.SNAPS)
+    from cg import webgame
+    game_proc, relink = None, False
+    if webgame.should_run(cfg, mock_game=args.mock_game):      # the real Ghost Duel, on this PC
+        relink = webgame.configure(cfg)
+        try:
+            game_proc = webgame.start()
+            print(f"Ghost Duel: {cfg.game_url}")
+        except (OSError, RuntimeError) as e:
+            print(f"Ghost Duel not started ({e}); the desk keeps working and syncs later.")
     from cg.game import GameClient, SyncWorker
     state.client = GameClient(cfg)
+    if relink:                                                 # first run / new game: link the demo player
+        from cg.game import GameError
+        try:
+            watcher.link_desk(state, "000000")
+            print(f"Linked to Ghost Duel as {state.linked_name}")
+        except GameError as e:
+            print(f"Auto-link failed ({e}); use Link your desk in the UI.")
     state.sync = SyncWorker(state.engine.ledger, state.client, state,
                             on_unlock=lambda souls: on_unlock(state, souls),
                             on_ghost=lambda g: watcher.set_ghost(state, g))
@@ -189,6 +207,8 @@ def main(argv=None):
     threading.Thread(target=watcher.run_loop, args=(state, stop), daemon=True, name="desk").start()
     def shutdown():
         stop.set()
+        if game_proc:
+            game_proc.terminate()
         for s in servers:
             s.stop()
 

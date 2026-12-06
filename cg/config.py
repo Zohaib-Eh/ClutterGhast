@@ -13,6 +13,7 @@ class Config:
     hd_secret: str = "dev-secret"
     player_id: str = ""
     login_token: str = ""
+    linked_game: str = ""                # game_url the player above was linked on (relink if it changes)
     camera: str = ""                     # DroidCam URL or index; "" = mock
     frame_w: int = 64                    # sprite sheet frame size (confirm from Manus)
     frame_h: int = 64

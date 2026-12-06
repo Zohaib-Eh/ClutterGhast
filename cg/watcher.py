@@ -5,7 +5,6 @@ import os
 import random
 import threading
 import time
-import webbrowser
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
@@ -203,25 +202,18 @@ def make_app(state):
             raise HTTPException(503, "sync not ready")
         from cg.game import GameError
         try:
-            res = state.client.link(str(body.get("code", "")).strip())
+            res = link_desk(state, str(body.get("code", "")).strip())
         except GameError as e:
             msg = {404: "That code is invalid or expired.", 401: "Desk secret rejected."}.get(
                 e.status, "Could not reach Ghost Duel.")
             raise HTTPException(e.status if e.status in (401, 404) else 502, msg)
-        state.cfg.player_id, state.cfg.login_token = res["player_id"], res["login_token"]
-        state.linked_name = res.get("name", "")
-        state.error = ""
-        if state.cfg.path:
-            state.cfg.save()
-        if res.get("bonded_ghost"):
-            set_ghost(state, res["bonded_ghost"])     # Ghost Duel sends it with the link: show it now
-        refresh_player(state)
-        return {"ok": True, "name": state.linked_name}
+        return {"ok": True, "name": res.get("name", "")}
 
     @app.post("/api/open_duel")
     def open_duel():
         url = state.duel_url() or state.cfg.game_url
-        webbrowser.open(url)
+        from cg.webgame import app_window
+        app_window(url)
         return {"ok": True, "url": url}
 
     @app.get("/snapshots/{name}")
@@ -250,6 +242,21 @@ def demo_boost(state):
         state.engine.force_cleanse(time.time(), state.frame)
         return True
     return False
+
+
+def link_desk(state, code):
+    """Pair this desk with a Ghost Duel player (raises cg.game.GameError)."""
+    res = state.client.link(code)
+    c = state.cfg
+    c.player_id, c.login_token, c.linked_game = res["player_id"], res["login_token"], c.game_url
+    state.linked_name = res.get("name", "")
+    state.error = ""
+    if c.path:
+        c.save()
+    if res.get("bonded_ghost"):
+        set_ghost(state, res["bonded_ghost"])     # Ghost Duel sends it with the link: show it now
+    refresh_player(state)
+    return res
 
 
 def soul_of(u):

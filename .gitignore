@@ -6,3 +6,7 @@ __pycache__/
 .superpowers/
 .pytest_cache/
 yolov8n.pt
+web-app/**/node_modules/
+web-app/**/data/
+web-app/**/dist*/
+web-app/**/__pycache__/

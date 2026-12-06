@@ -21,7 +21,13 @@ python -m pip install -r requirements.txt
 copy config.example.json config.json
 ```
 
-Set `GAME_URL` and `HD_SECRET` in `config.json`. The file is gitignored.
+**One launch runs everything.** If `web-app/clutterghast-web` is present (run `npm install --omit=dev` there
+once), `clutterghast.bat` starts the real Ghost Duel on `http://127.0.0.1:8787`, reads its desk secret from
+`web-app/clutterghast-web/.env`, links your desk to the demo player the first time, and opens Ghost Duel and
+the desk page as app windows (Edge/Chrome `--app`). Quitting Clutterghast stops the game server.
+Game log: `data/ghost-duel.log`. Use `--mock-game` for the Python mock instead.
+
+To use a Ghost Duel somewhere else, set `GAME_URL` and `HD_SECRET` in `config.json`. The file is gitignored.
 For the real Ghost Duel use its public URL, or `http://127.0.0.1:8799` when its desktop build runs on
 the same PC. Link with the 6-digit code the game shows (`000000` for the demo player).
 `player_id` and `login_token` are filled in when you link your desk.
