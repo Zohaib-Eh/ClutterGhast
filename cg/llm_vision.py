@@ -16,7 +16,12 @@ PROMPT = ("This is a webcam photo of someone's desk. Rate how messy the desk is 
           "are NOT clutter. Reply with JSON only: {\"score\": <int>, \"items\": [<short names>]}")
 
 
+KEY_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "anthropic_key.txt")   # data/ is gitignored
+
+
 def available():
+    if not os.environ.get("ANTHROPIC_API_KEY") and os.path.isfile(KEY_FILE):
+        os.environ["ANTHROPIC_API_KEY"] = open(KEY_FILE, encoding="utf-8").read().strip()
     return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
 
 
