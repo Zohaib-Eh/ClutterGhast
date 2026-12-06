@@ -47,7 +47,7 @@ def start(web=WEB, port=PORT, wait=20):
     """Start `node server/index.js` (or reuse one already on the port). -> Popen, or None if reused."""
     if _up(port):
         return None
-    env = dict(os.environ, PORT=str(port))
+    env = dict(os.environ, PORT=str(port), PUBLIC_BASE_URL=f"http://127.0.0.1:{port}")   # not the .env tunnel
     log = open(os.path.join(ROOT, "data", "ghost-duel.log"), "a", encoding="utf-8")
     proc = subprocess.Popen(["node", os.path.join("server", "index.js")], cwd=web, env=env,
                             stdout=log, stderr=subprocess.STDOUT,
@@ -73,3 +73,29 @@ def app_window(url, size="1360,880"):
     else:
         import webbrowser
         webbrowser.open(url)
+
+
+TITLES = ("Clutterghast", "Clutterghast: Ghost Duel")     # our --app windows show the bare page title
+
+
+def close_windows(titles=TITLES):
+    """Close Clutterghast's own app windows (left from a previous launch). Browser tabs keep their
+    ' - Google Chrome' suffix, so only --app windows match. -> how many were closed."""
+    if os.name != "nt":
+        return 0
+    import ctypes
+    from ctypes import wintypes
+    u, hits = ctypes.windll.user32, []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+    def each(h, _):
+        t, c = ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(64)
+        u.GetWindowTextW(h, t, 256)
+        u.GetClassNameW(h, c, 64)
+        if u.IsWindowVisible(h) and c.value == "Chrome_WidgetWin_1" and t.value in titles:
+            hits.append(h)
+        return True
+    u.EnumWindows(each, 0)
+    for h in hits:
+        u.PostMessageW(h, 0x0010, 0, 0)                     # WM_CLOSE
+    return len(hits)

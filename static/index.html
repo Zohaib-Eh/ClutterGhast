@@ -190,7 +190,7 @@ document.addEventListener("click",()=>AC.resume(),{once:true});
 
 /* ---------- render ---------- */
 function sprite(el, g, fi=0, scale=1){
-  const src = g && (g.sprite_url || (g.species && `/static/ghosts/sprites/${g.species}.png`));
+  const src = g && ((g.species && `/static/ghosts/sprites/${g.species}.png`) || g.sprite_url);   // bundled first: works offline
   if(src){ el.style.backgroundImage=`url("${src}")`;
     el.style.backgroundSize=`${400*1}% 100%`; el.style.backgroundPosition=`${fi*33.333}% 0`; }
   else { el.style.backgroundImage="url('/static/ghosts/sprites/eek.png')"; el.style.backgroundSize="400% 100%"; el.style.backgroundPosition="0 0"; }
