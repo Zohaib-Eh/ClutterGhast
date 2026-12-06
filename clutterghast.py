@@ -71,6 +71,7 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
     from cg.runtime import Server
 
     app = QApplication(sys.argv[:1])
+    app.setQuitOnLastWindowClosed(False)                  # only Ctrl+Alt+Q quits (Explorer/Show desktop can close windows)
     app.setApplicationName("Clutterghast")
     app.setQuitOnLastWindowClosed(False)
     ghost = GhostOverlay(cfg)
