@@ -1,0 +1,111 @@
+"""Scripted, recorded Clutterghast demo. Your ghost cues you (bubble + voice) when to clutter and clean.
+
+Run with Clutterghast already running (camera mode):  python scripts/demo_run.py
+Recording: ~/Videos/clutterghast-demo.mp4 (screen + microphone).
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from cg import tidy                    # noqa: E402
+from cg.webgame import app_window      # noqa: E402
+
+DESK, GHOST, GAME = "http://127.0.0.1:8000", "http://127.0.0.1:8765", "http://127.0.0.1:8787"
+OUT = os.path.join(os.path.expanduser("~"), "Videos", "clutterghast-demo.mp4")
+DEMO = os.path.expanduser("~/ClutterghastDemo")
+MIC = "Microphone Array (Realtek(R) Audio)"   # no Stereo Mix on this PC
+LOOSE = 12                              # files left messy for the Explorer tidy (keeps it ~25 s)
+
+
+def post(url, body=None):
+    req = urllib.request.Request(url, json.dumps(body or {}).encode(), {"content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def state():
+    import asyncio
+    import websockets
+
+    async def one():
+        async with websockets.connect(DESK.replace("http", "ws") + "/ws") as w:
+            while True:
+                s = json.loads(await w.recv()).get("state")
+                if s:
+                    return s
+    return asyncio.run(one())
+
+
+def cue(text, wait=0.0):
+    print(f"[{time.strftime('%H:%M:%S')}] GHOST: {text}", flush=True)
+    post(GHOST + "/say", {"text": text})
+    time.sleep(wait)
+
+
+def wait_until(pred, timeout, label):
+    t = time.time()
+    while time.time() - t < timeout:
+        s = state()
+        if pred(s):
+            print(f"   ok: {label} (score {s['score']}, level {s['level']})", flush=True)
+            return True
+        time.sleep(1)
+    print(f"   timeout waiting for {label}", flush=True)
+    return False
+
+
+def messy_folder():
+    while tidy.undo(DEMO)["restored"]:
+        pass
+    tidy.make_demo(DEMO)
+    run = tidy.TidyRun(DEMO)               # pre-sort all but a dozen, then forget that undo log
+    for name, _ in run.moves[LOOSE:]:
+        run.step(name)
+    os.remove(os.path.join(DEMO, tidy.UNDO))
+
+
+def main():
+    messy_folder()
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    rec = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "gdigrab", "-framerate", "30",
+                            "-draw_mouse", "1", "-i", "desktop",
+                            "-f", "dshow", "-i", f"audio={MIC}",          # speakers + your voice, via the mic
+                            "-vf", "scale=1920:-2", "-c:v", "libx264", "-preset", "veryfast",
+                            "-pix_fmt", "yuv420p", "-c:a", "aac", OUT],
+                           stdin=subprocess.PIPE)
+    try:
+        app_window(DESK, "1500,1000")
+        time.sleep(3)
+        cue("Hi, I'm Boo Boo. I live on your desk. Keep it tidy and I'm happy.", 5)
+        cue("Desk clean? Hands off it, I'm taking a picture.", 3)
+        post(DESK + "/api/calibrate")
+        cue("Got it. That's your clean desk.", 4)
+
+        cue("Now make a MESS. Tissues, cups, paper, everything!", 2)
+        wait_until(lambda s: s["level"] >= 4, 60, "desk is messy")
+        cue("Now go back to work. Grab your mouse.", 2)
+        time.sleep(20)                                   # haunt: the ghost drags your cursor around
+
+        cue("Okay, okay! Clean it all up. Fast!", 2)
+        wait_until(lambda s: s["level"] <= 1, 60, "desk is clean again")
+        time.sleep(6)                                    # cleanse points land and sync
+        app_window(f"{GAME}/", "1500,1000")
+        cue("Look, my points went up in Ghost Duel.", 8)
+
+        cue("Hands off the mouse now. I'll tidy your files.", 4)
+        post(GHOST + "/hotkey", {"name": "tidy"})
+        time.sleep(14)                                   # flies to the Desktop, opens the folder
+        post(GHOST + "/hotkey", {"name": "tidy"})
+        wait_until(lambda s: False, LOOSE * 1.8 + 8, "files tidied")
+        cue("All tidy. Thanks for keeping our desk clean!", 5)
+    finally:
+        rec.communicate(b"q", timeout=30)
+        print(f"Recording: {OUT}")
+
+
+if __name__ == "__main__":
+    main()

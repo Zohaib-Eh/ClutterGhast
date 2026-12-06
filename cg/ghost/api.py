@@ -38,6 +38,12 @@ def make_app(bridge, cfg, level_fn):
         bridge.ghost.emit(dict(body))
         return {"ok": True}
 
+    @app.post("/say")
+    def say(body: dict):
+        """Make your ghost say something (demo script cues, in character)."""
+        bridge.say.emit(str(body.get("text", ""))[:200])
+        return {"ok": True}
+
     @app.post("/hotkey")
     def hotkey(body: dict):
         """Press a Clutterghast hotkey from localhost (rehearsals, a phone remote): {"name": "tidy"}."""
