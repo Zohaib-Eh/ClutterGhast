@@ -18,7 +18,7 @@ DESK, GHOST, GAME = "http://127.0.0.1:8000", "http://127.0.0.1:8765", "http://12
 OUT = os.path.join(os.path.expanduser("~"), "Videos", "clutterghast-demo.mp4")
 DEMO = os.path.expanduser("~/ClutterghastDemo")
 VIDEO, AUDIO = OUT.replace(".mp4", "-video.mp4"), OUT.replace(".mp4", "-audio.wav")
-LOOSE = 12                              # files left messy for the Explorer tidy (keeps it ~25 s)
+LOOSE = 0                               # 0 = every demo file loose: properly cluttered (~70 s to tidy)
 
 
 def post(url, body=None):
@@ -62,10 +62,19 @@ def messy_folder():
     while tidy.undo(DEMO)["restored"]:
         pass
     tidy.make_demo(DEMO)
-    run = tidy.TidyRun(DEMO)               # pre-sort all but a dozen, then forget that undo log
-    for name, _ in run.moves[LOOSE:]:
-        run.step(name)
-    os.remove(os.path.join(DEMO, tidy.UNDO))
+    for b in list(tidy.BUCKETS) + ["Other"]:           # anything already sorted goes back on the pile
+        d = os.path.join(DEMO, b)
+        if os.path.isdir(d):
+            for n in os.listdir(d):
+                os.replace(os.path.join(d, n), tidy._free(os.path.join(DEMO, n)))
+    if LOOSE:                                          # optionally pre-sort all but LOOSE files
+        run = tidy.TidyRun(DEMO)
+        for name, _ in run.moves[LOOSE:]:
+            run.step(name)
+        os.remove(os.path.join(DEMO, tidy.UNDO))
+    n = len(tidy.TidyRun(DEMO).moves)
+    print(f"ClutterghastDemo: {n} loose files", flush=True)
+    return n
 
 
 class Loopback:
@@ -102,7 +111,7 @@ class Loopback:
 
 
 def main():
-    messy_folder()
+    loose = messy_folder()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     audio = Loopback(AUDIO)
     rec = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "gdigrab", "-framerate", "30",
@@ -132,7 +141,10 @@ def main():
         post(GHOST + "/hotkey", {"name": "tidy"})
         time.sleep(14)                                   # flies to the Desktop, opens the folder
         post(GHOST + "/hotkey", {"name": "tidy"})
-        wait_until(lambda s: False, LOOSE * 1.8 + 8, "files tidied")
+        t = time.time()                                  # done when no loose files are left
+        while time.time() - t < loose * 2.0 + 20 and tidy.TidyRun(DEMO).moves:
+            time.sleep(2)
+        time.sleep(2)
         cue("All tidy. Thanks for keeping our desk clean!", 5)
     finally:
         rec.communicate(b"q", timeout=30)
