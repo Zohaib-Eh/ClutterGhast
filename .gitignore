@@ -10,3 +10,4 @@ web-app/**/node_modules/
 web-app/**/data/
 web-app/**/dist*/
 web-app/**/__pycache__/
+*.pt

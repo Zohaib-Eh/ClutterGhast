@@ -97,4 +97,4 @@ def test_unlinked_ghost_uses_pack_art_not_old_placeholder(qapp):
     from cg.ghost import overlay, sprites
     g = overlay.GhostOverlay(Config(path=""))
     g.timer.stop()
-    assert g.anims["idle"][0].size() == overlay.QPixmap.fromImage(sprites.load_species("glim")["idle"][0]).size()
+    assert g.anims["idle"][0].size() == overlay.QPixmap.fromImage(sprites.load_species("eek")["idle"][0]).size()

@@ -51,7 +51,15 @@ def test_camera_score_is_smoothed_not_jumpy(monkeypatch):
     assert 30 < seen[-1] < 70
 
 
-def test_furniture_is_not_clutter():
+def test_clutter_vocabulary_looks_for_tissues_and_ignores_you():
     from cg import vision
-    assert {56, 57, 59, 60} <= vision.IGNORE                # chair, couch, bed, dining table
-    assert 0 in vision.IGNORE                               # you
+    assert {"tissue", "crumpled paper", "wrapper"} <= set(vision.CLUTTER)
+    assert vision.IGNORE == {vision.CLUTTER.index("person")}
+
+
+def test_one_app_page_frames_duel_logged_in_and_desk():
+    from cg import watcher
+    st = watcher.State(Config(path="", ghost_port=1, player_id="DEMO01", login_token="tok",
+                              game_url="http://127.0.0.1:8787"))
+    page = TestClient(watcher.make_app(st)).get("/app").text
+    assert 'src="http://127.0.0.1:8787/?player=DEMO01&amp;t=tok"' in page and 'src="/"' in page

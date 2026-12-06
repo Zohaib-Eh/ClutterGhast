@@ -128,7 +128,7 @@ class GhostOverlay(QWidget):
         self.cfg = cfg
         self.sound = Sound()
         # before linking: a wandering wisp from the pack (the drawn ghost is only a last resort)
-        self.anims = self._pix(sprites.load_species("glim") or sprites.sheet_to_anims(sprites.placeholder()))
+        self.anims = self._pix(sprites.load_species("eek") or sprites.sheet_to_anims(sprites.placeholder()))
         self.fx = ([], 0.0, 0.0)        # (frames, t0, duration): evolve / lost-soul effect
         self.fx_sheets = {n: [QPixmap.fromImage(i) for i in sprites.fx_frames(n)] for n in ("evolve", "lostsoul")}
         self.ghost = None               # bonded ghost dict

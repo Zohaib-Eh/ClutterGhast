@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clutterghast</title>
+<style>
+@font-face{font-family:"Press Start 2P";src:url(/static/fonts/pressstart2p-latin.woff2) format("woff2")}
+@font-face{font-family:"Nunito";src:url(/static/fonts/nunito-latin.woff2) format("woff2");font-weight:200 1000}
+html,body{margin:0;height:100%;background:#0b0718;color:#ece7ff;font-family:"Nunito",system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+nav{display:flex;align-items:center;gap:.6rem;padding:.55rem 1rem;background:#140d2b;border-bottom:1px solid rgba(170,148,240,.5)}
+nav b{font-family:"Press Start 2P",monospace;font-weight:400;font-size:.8rem;margin-right:1rem;text-shadow:0 2px 0 #000}
+nav button{font:inherit;font-weight:800;color:#ece7ff;background:#2b1e49;border:1px solid rgba(170,148,240,.5);
+  padding:.45rem 1rem;border-radius:12px;cursor:pointer;box-shadow:0 3px 0 #0e0822}
+nav button[aria-selected=true]{background:linear-gradient(180deg,#7ef3dc,#5eead4);color:#0b2a26;border-color:#7ef3dc;box-shadow:0 3px 0 #2a9d8c}
+nav button:focus-visible{outline:2px solid #7ef0a0;outline-offset:2px}
+iframe{flex:1;border:0;width:100%;display:none}
+iframe.on{display:block}
+</style>
+</head>
+<body>
+<nav role="tablist">
+  <b>Clutterghast</b>
+  <button role="tab" data-t="duel" aria-selected="true">Ghost Duel</button>
+  <button role="tab" data-t="desk" aria-selected="false">Your desk</button>
+</nav>
+<iframe id="duel" class="on" title="Ghost Duel" src="__DUEL__"></iframe>
+<iframe id="desk" title="Your desk" src="/"></iframe>
+<script>
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("iframe").forEach(f => f.classList.toggle("on", f.id === b.dataset.t));
+});
+</script>
+</body>
+</html>

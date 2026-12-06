@@ -138,10 +138,9 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
     name = (state.ghost or {}).get("name")
     ghost.say(f"{name} is watching your desk." if name else "Hello. I'm watching your desk.", voice=True)
     if open_ui:
-        from cg.webgame import app_window
-        app_window(f"http://127.0.0.1:{cfg.watcher_port}", "1180,820")
-        if state.duel_url():
-            app_window(state.duel_url())                    # Ghost Duel, logged in as your desk's player
+        from cg.webgame import app_window, close_windows
+        close_windows()                                     # no pile-up from earlier launches
+        app_window(f"http://127.0.0.1:{cfg.watcher_port}/app")   # one window: Ghost Duel + your desk
     print(f"Desk UI: http://127.0.0.1:{cfg.watcher_port}   Ctrl+Alt+Q to quit")
 
     signal.signal(signal.SIGINT, lambda *_: app.quit())
@@ -207,6 +206,7 @@ def main(argv=None):
     threading.Thread(target=watcher.run_loop, args=(state, stop), daemon=True, name="desk").start()
     def shutdown():
         stop.set()
+        webgame.close_windows()                            # take our desk + game windows with us
         if game_proc:
             game_proc.terminate()
         for s in servers:

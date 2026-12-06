@@ -1,6 +1,7 @@
 """Desk watcher: mess score -> haunt level -> points, served to the browser UI over /ws."""
 import asyncio
 import json
+import html
 import os
 import random
 import threading
@@ -215,6 +216,12 @@ def make_app(state):
                 e.status, "Could not reach Ghost Duel.")
             raise HTTPException(e.status if e.status in (401, 404) else 502, msg)
         return {"ok": True, "name": res.get("name", "")}
+
+    @app.get("/app", response_class=HTMLResponse)
+    def one_app():
+        """Clutterghast + Ghost Duel in one window: tabs over two frames."""
+        with open(os.path.join(STATIC, "app.html"), encoding="utf-8") as f:
+            return f.read().replace("__DUEL__", html.escape(state.duel_url() or state.cfg.game_url, quote=True))
 
     @app.post("/api/open_duel")
     def open_duel():

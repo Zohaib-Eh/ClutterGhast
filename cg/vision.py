@@ -72,18 +72,32 @@ def _yolo():
     return _model
 
 
+# YOLO-World: open vocabulary, so it can look for clutter COCO-trained YOLO has no class for.
+CLUTTER = ["tissue", "crumpled paper", "paper", "wrapper", "plastic bag", "cup", "mug", "bottle", "can",
+           "plate", "food", "cable", "pen", "book", "clothes", "box", "snack packet", "person"]
+IGNORE = {CLUTTER.index("person")}           # you are not clutter
+WORLD = os.path.join(ROOT, "clutter-world.pt")   # yolov8s-worldv2 with CLUTTER baked in (no CLIP at runtime)
+
+
+def build_world():
+    """One-off: needs `pip install git+https://github.com/ultralytics/CLIP.git` and ~350 MB of downloads."""
+    from ultralytics import YOLOWorld
+    m = YOLOWorld(os.path.join(ROOT, "yolov8s-worldv2.pt"))
+    m.set_classes(CLUTTER)
+    m.save(WORLD)
+
+
 def _load():
     global _model, _model_failed
     if _model is None and not _model_failed:
         try:
             from ultralytics import YOLO
-            _model = YOLO(os.path.join(ROOT, "yolov8n.pt"))   # downloads ~6 MB on first run
+            if not os.path.exists(WORLD):
+                build_world()
+            _model = YOLO(WORLD)
         except Exception as e:
-            print(f"[clutterghast] YOLO unavailable ({e}); using edge-density mess score")
+            print(f"[clutterghast] YOLO-World unavailable ({e}); using edge-density mess score")
             _model_failed = True
-
-
-IGNORE = {0, 56, 57, 59, 60}    # COCO: person, chair, couch, bed, dining table
 
 
 def _norm(img):
@@ -109,10 +123,10 @@ def mess_score(frame):
     m = _model if _model is not None else _yolo()
     h, w = frame.shape[:2]
     if m is not None:
-        r = m.predict(frame, imgsz=480, conf=0.4, verbose=False)[0]
+        r = m.predict(frame, imgsz=640, conf=0.2, verbose=False)[0]
         count, area = 0, 0.0
         for cls, (x1, y1, x2, y2) in zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist()):
-            if int(cls) in IGNORE:   # you, and the furniture the desk is made of
+            if int(cls) in IGNORE:
                 continue
             count += 1
             area += (x2 - x1) * (y2 - y1) / (w * h)
