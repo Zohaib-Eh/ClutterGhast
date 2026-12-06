@@ -1,6 +1,7 @@
 """Scripted, recorded Clutterghast demo. Your ghost cues you (bubble + voice) when to clutter and clean.
 
 Run with Clutterghast already running (camera mode):  python scripts/demo_run.py
+Simulated mess level instead (Clutterghast --mock):    python scripts/demo_run.py --mock
 Recording: ~/Videos/clutterghast-demo.mp4 (screen + the app's own sound, speakers can stay muted).
 """
 import json
@@ -110,6 +111,13 @@ class Loopback:
         self.p.terminate()
 
 
+MOCK = "--mock" in sys.argv          # simulated mess level (run Clutterghast with --mock too)
+
+
+def mess(v):
+    post(DESK + "/api/mock_score", {"score": v})
+
+
 def main():
     cue("Getting ready...")                 # first thing: the script is in charge, no tidying on its own
     loose = messy_folder()
@@ -123,16 +131,25 @@ def main():
         app_window(DESK, "1500,1000")
         time.sleep(3)
         cue("Hi, I'm Boo Boo. I live on your desk. Keep it tidy and I'm happy.", 5)
-        cue("Desk clean? Hands off it, I'm taking a picture.", 3)
-        post(DESK + "/api/calibrate")
-        cue("Got it. That's your clean desk.", 4)
-
-        cue("Now make a MESS. Tissues, cups, paper, everything!", 2)
+        if MOCK:
+            mess(5)
+            cue("Your desk is tidy. I'm calm.", 5)
+            cue("Now make a MESS. Tissues, cups, paper, everything!", 2)
+            for v in (30, 50, 70, 88):                   # simulated mess level rising
+                mess(v)
+                time.sleep(2)
+        else:
+            cue("Desk clean? Hands off it, I'm taking a picture.", 3)
+            post(DESK + "/api/calibrate")
+            cue("Got it. That's your clean desk.", 4)
+            cue("Now make a MESS. Tissues, cups, paper, everything!", 2)
         wait_until(lambda s: s["level"] >= 4, 60, "desk is messy")
         cue("Now go back to work. Grab your mouse.", 2)
         time.sleep(20)                                   # haunt: the ghost drags your cursor around
 
         cue("Okay, okay! Clean it all up. Fast!", 2)
+        if MOCK:
+            mess(5)
         wait_until(lambda s: s["level"] <= 2, 60, "desk is clean again")
         time.sleep(6)                                    # cleanse points land and sync
         app_window(f"{GAME}/", "1500,1000")
