@@ -120,6 +120,8 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
             ghost.say(f"Switched to {watcher.toggle(state)} mode.")
         elif name == "calm":
             state.calm = not state.calm
+            if state.calm and getattr(ghost.plan, "job", None):
+                ghost.plan.job.stop = True                 # calm stops an Explorer tidy too
             ghost.say("Calm mode. I'll behave." if state.calm else "Calm mode off. Hehe.")
         elif name == "show":
             ghost.setVisible(not ghost.isVisible())

@@ -38,6 +38,16 @@ def make_app(bridge, cfg, level_fn):
         bridge.ghost.emit(dict(body))
         return {"ok": True}
 
+    @app.post("/hotkey")
+    def hotkey(body: dict):
+        """Press a Clutterghast hotkey from localhost (rehearsals, a phone remote): {"name": "tidy"}."""
+        from cg.hotkeys import KEYS
+        name = body.get("name")
+        if name not in set(KEYS.values()):
+            raise HTTPException(400, "unknown hotkey")
+        bridge.hotkey.emit(name)
+        return {"ok": True}
+
     @app.post("/tidy")
     def do_tidy(body: dict = None):
         """No token: preview + token. With {"token"}: apply. {"undo": true}: undo."""

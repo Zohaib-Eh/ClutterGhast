@@ -94,3 +94,13 @@ def test_tidy_run_refuses_without_marker(tmp_path):
 def test_tidy_run_step_unknown_file_is_noop(demo):
     run = tidy.TidyRun(str(demo))
     assert run.step("not-there.txt") is None and run.left == 6
+
+
+def test_tidy_run_record_logs_an_external_move_for_undo(demo):
+    run = tidy.TidyRun(str(demo))
+    name, rel = run.moves[0]
+    os.makedirs(demo / os.path.dirname(rel), exist_ok=True)
+    os.replace(demo / name, demo / rel)                  # Explorer did this move
+    run.record(name, rel)
+    assert run.left == 5 and tidy.undo(str(demo))["restored"] == 1
+    assert os.path.exists(demo / name)

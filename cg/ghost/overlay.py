@@ -22,7 +22,20 @@ from cg import tidy
 from cg.ghost import sprites
 from cg.ghost.boardplan import BoardPlan
 from cg.ghost.brain import HeartPlan, decide, idle_seconds
+from cg.ghost.explorer import Cancelled, ExplorerTidy
 from cg.ghost.tidyboard import open_board
+
+
+class ExplorerPlan:
+    """Your ghost is dragging files in Explorer; the work runs on a thread, this just tracks it."""
+    tug = False
+
+    def __init__(self, job, now):
+        self.job, self.t0 = job, now
+        self.finished, self.result = False, (0, False)
+
+    def phase(self, now):
+        return "carry"
 from cg.ghost.haunt import DragPlan, user_broke
 
 W, H = 320, 200                 # overlay window size
@@ -76,6 +89,7 @@ class GhostOverlay(QWidget):
     ghost_ready = pyqtSignal(dict, object, object)     # ghost, sheet path, cry path
     tts_ready = pyqtSignal(str)
     said = pyqtSignal(str)                             # say() from worker threads
+    explorer_ready = pyqtSignal(object, bool)          # (ExplorerTidy or None, run right away)
 
     def __init__(self, cfg):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
@@ -115,6 +129,8 @@ class GhostOverlay(QWidget):
         hx, hy = self._home()
         self.gpos = QPointF(hx, hy)
         self.said.connect(lambda t: self.say(t, voice=True))
+        self.explorer = None            # ExplorerTidy on the demo folder, once its window is open
+        self.explorer_ready.connect(self._explorer_opened)
         self.ghost_ready.connect(self._apply_ghost)
         self.tts_ready.connect(lambda p: self.sound.play(p, 1.0))
         self.timer = QTimer(self)
@@ -233,6 +249,8 @@ class GhostOverlay(QWidget):
 
     def tick(self):
         if not self.isVisible():          # hidden ghost (Ctrl+Alt+D) never touches the cursor
+            if isinstance(self.plan, ExplorerPlan) and self.plan.job:
+                self.plan.job.stop = True
             self.plan = None
             return
         now = time.monotonic()
@@ -258,9 +276,8 @@ class GhostOverlay(QWidget):
             if self.anim[0] == "swap":
                 mode = "home"
             if mode == "good_visit":
-                self.plan = HeartPlan(c, (self.gpos.x(), self.gpos.y()), now, self._screen(cur))
-                self.plan_began, self.last_set, self.away_done = False, None, True
-                self.say("You've been away... let me borrow this.", secs=2)
+                self.away_done = True
+                self._away_visit()
             elif mode == "haunt" and now >= self.next_haunt:
                 self.plan = DragPlan(c, (self.gpos.x(), self.gpos.y()), now, self._screen(cur),
                                      tug=self.level == 4)
@@ -291,10 +308,92 @@ class GhostOverlay(QWidget):
         if self.board and now < self.board_armed:
             self._board_start()
             return
+        if self.explorer and now < self.board_armed:
+            self._explorer_start()
+            return
+        self._explorer_open(autorun=False)
+
+    # ------------------------------------------------------------ Explorer (the real folder)
+    def _explorer_open(self, autorun):
+        if self.explorer:
+            self._explorer_opened(self.explorer, autorun)
+            return
+        demo = self.cfg.demo_dir
+        self.plan = ExplorerPlan(None, time.monotonic())    # flying to the Desktop to open the folder
+        self.say("Hold on, let me open your messy folder.", secs=2.5)
+
+        def work():
+            try:
+                job = ExplorerTidy(demo)
+                job = "empty" if not job.run.moves else job if job.open() else None
+            except Cancelled:
+                job = "cancelled"
+            except Exception:
+                job = None                                 # no Explorer / no UI Automation
+            self.explorer_ready.emit(job, autorun)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _explorer_opened(self, job, autorun):
+        if isinstance(self.plan, ExplorerPlan) and self.plan.job is None:
+            self.plan = None                               # done opening
+        if job == "cancelled":
+            self.say("Okay, okay, you're busy.")
+            self.next_haunt = time.monotonic() + 8
+            return
+        if job == "empty":
+            self.say("Nothing to tidy. Your files are already sorted.")
+            return
+        if job is None:
+            self.say("I couldn't open your ClutterghastDemo folder in Explorer.")
+            return
+        self.explorer = job
+        if autorun:
+            self._explorer_start()
+            return
+        self.board_armed = time.monotonic() + 60
+        self.say(f"Look at this mess: {job.run.left} files. Press Ctrl+Alt+T again and I'll sort them.",
+                 voice=True)
+
+    def _explorer_start(self):
+        job, self.explorer, self.board_armed = self.explorer, None, 0.0
+        if self.plan or not job:
+            return
+        self.plan = ExplorerPlan(job, time.monotonic())
+        self.say("Watch this. Yank the mouse to stop me.", secs=2.5)
+        p = self.plan
+
+        def work():
+            try:
+                p.result = job.tidy_all(on_step=lambda n: self.sound.sfx("points", 0.25))
+            finally:
+                p.finished = True
+        threading.Thread(target=work, daemon=True).start()
+
+    def _run_explorer(self, now, c):
+        p = self.plan
+        if p.finished:
+            n, cancelled = p.result
+            self.plan = None
+            if cancelled:
+                self.say(f"Okay, okay, you're back. I sorted {n}. Ctrl+Alt+U undoes it.")
+                self.next_haunt = now + 8
+            else:
+                self.anim = ("celebrate", now, 2.0)
+                self.sound.sfx("cleanse", 0.7)
+                self.say(f"All tidy! I sorted {n} files. Ctrl+Alt+U to undo.", voice=True)
+            return
+        tx, ty = c[0], c[1] + self.size * 1.05               # dangle from the cursor while it drags
+        k = 1.0 if p.job else 0.18                           # opening: swoop in first, then hold on
+        self.gpos = QPointF(self.gpos.x() + (tx - self.gpos.x()) * k, self.gpos.y() + (ty - self.gpos.y()) * k)
+
+    def _board_preview(self, autorun):
         if not self._board_open():
             return
+        if autorun:
+            self._board_start()
+            return
         self.board.prompt = "Press Ctrl+Alt+T again to let me tidy"
-        self.board_armed = now + 60
+        self.board_armed = time.monotonic() + 60
         self.say(f"Look at this mess: {self.board_run.left} files. Press Ctrl+Alt+T again and I'll sort them.",
                  voice=True)
 
@@ -372,6 +471,9 @@ class GhostOverlay(QWidget):
         if isinstance(p, BoardPlan):
             self._run_board(now, c)
             return
+        if isinstance(p, ExplorerPlan):
+            self._run_explorer(now, c)
+            return
         ph = p.phase(now)
         if ph == "grab" and not getattr(p, "grumbled", False):
             p.grumbled = True
@@ -397,6 +499,23 @@ class GhostOverlay(QWidget):
             gy = gy + self.size * 1.05
         self.gpos = QPointF(gx, gy)
 
+    def _away_visit(self):
+        """You're away and your desk is tidy: grab the cursor and go sort the demo folder for real."""
+        pts = self.points_since(self.away_since) if (self.points_since and self.away_since) else 0
+        try:
+            messy = bool(tidy.TidyRun(self.cfg.demo_dir).moves)
+        except tidy.TidyError:
+            messy = False
+        if not messy:
+            self.anim = ("celebrate", time.monotonic(), 2.2)
+            self.say(f"While you were away you earned {pts} points." if pts else "Your desk stayed tidy.",
+                     voice=True)
+            return
+        self.sound.sfx("swoop")
+        self._explorer_open(autorun=True)
+        self.say(f"You earned {pts} points while away. Now let me tidy your files." if pts
+                 else "You've been away... let me tidy your files.", secs=3, voice=True)
+
     def _gift_and_tidy(self):
         """End of a good visit: tell you what you earned, then tidy the demo folder if it needs it."""
         pts = self.points_since(self.away_since) if (self.points_since and self.away_since) else 0
@@ -410,7 +529,7 @@ class GhostOverlay(QWidget):
                 return
             try:
                 if tidy.TidyRun(self.cfg.demo_dir).moves:
-                    self._board_start()
+                    self._explorer_open(autorun=True)
             except tidy.TidyError:
                 pass
         QTimer.singleShot(3000, tidy_while_away)
@@ -435,7 +554,7 @@ class GhostOverlay(QWidget):
         if now < self.hit_until:
             return "hit"
         ph = self.plan.phase(now) if self.plan else None
-        if ph in ("drag", "trace", "take", "carry", "intro"):
+        if isinstance(self.plan, ExplorerPlan) or ph in ("drag", "trace", "take", "carry", "intro"):
             return "drag"                                # dangling sway while it has your cursor
         if ph in ("lock", "swoop", "grab"):
             return "attack"

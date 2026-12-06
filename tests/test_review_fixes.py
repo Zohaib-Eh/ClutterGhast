@@ -125,33 +125,48 @@ def test_hidden_ghost_never_grabs(qapp, monkeypatch):
     assert g.plan is None and moved == []
 
 
-def _ghost(qapp, monkeypatch, level, idle):
+def _ghost(qapp, monkeypatch, level, idle, demo=None):
     from cg.ghost import overlay
-    g = overlay.GhostOverlay(Config(path="", idle_s=60))
+    opened = []
+
+    class FakeExplorer:                        # never touch the real Desktop in tests
+        def __init__(self, d, say=None):
+            from cg import tidy
+            self.run = tidy.TidyRun(d)
+            self.stop = False
+
+        def open(self):
+            opened.append(1)
+            return True
+
+        def tidy_all(self, on_step=lambda n: None):
+            return 0, False
+    monkeypatch.setattr(overlay, "ExplorerTidy", FakeExplorer)
+    g = overlay.GhostOverlay(Config(path="", idle_s=60, demo_dir=demo or "/nonexistent-demo"))
     g.timer.stop()
     g.show()
     g.level, g.next_haunt = level, 0
+    g.opened = opened
     monkeypatch.setattr(overlay, "idle_seconds", lambda: idle)
     monkeypatch.setattr(overlay.QCursor, "setPos", lambda *a: None)
     return g, overlay
 
 
-def test_tidy_and_away_starts_heart_visit_once(qapp, monkeypatch):
-    g, ov = _ghost(qapp, monkeypatch, 0, 100)
+def test_tidy_and_away_grabs_cursor_to_tidy_explorer_once(qapp, monkeypatch, tmp_path):
+    from cg import tidy
+    g, ov = _ghost(qapp, monkeypatch, 0, 100, demo=tidy.make_demo(str(tmp_path / "d")))
     g.tick()
-    assert isinstance(g.plan, ov.HeartPlan)
+    assert isinstance(g.plan, ov.ExplorerPlan)             # no heart: straight to the folder
+    assert not isinstance(g.plan, ov.HeartPlan)
     g.plan = None
     g.tick()
     assert g.plan is None                      # once per away stretch
 
 
-def test_input_during_heart_visit_sends_ghost_home(qapp, monkeypatch):
+def test_tidy_and_away_with_nothing_to_sort_just_says_so(qapp, monkeypatch):
     g, ov = _ghost(qapp, monkeypatch, 0, 100)
     g.tick()
-    monkeypatch.setattr(ov, "idle_seconds", lambda: 0.0)
-    time.sleep(0.02)
-    g.tick()
-    assert g.plan is None
+    assert g.plan is None and g.opened == []
 
 
 def test_messy_and_away_leaves_cursor_alone(qapp, monkeypatch):

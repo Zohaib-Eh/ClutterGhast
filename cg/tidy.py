@@ -17,6 +17,13 @@ BUCKETS = {
 _pending = {}   # token -> (dir, moves, expires)
 
 
+def _hide(path):
+    """Keep our marker/undo files out of the way in Explorer."""
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.kernel32.SetFileAttributesW(path, 2)        # FILE_ATTRIBUTE_HIDDEN
+
+
 class TidyError(Exception):
     pass
 
@@ -141,6 +148,7 @@ def make_demo(d):
         return d                                   # a real folder: never mark it ourselves
     os.makedirs(d, exist_ok=True)
     open(os.path.join(d, MARKER), "a").close()
+    _hide(os.path.join(d, MARKER))
     for i, n in enumerate(DEMO_FILES):
         p = os.path.join(d, n)
         if os.path.exists(p) or os.path.exists(os.path.join(d, _bucket(n), n)):
@@ -178,7 +186,15 @@ class TidyRun:
         dst = _free(os.path.join(self.dir, rel))
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.move(src, dst)                          # move, never delete
-        self.done.append([os.path.relpath(dst, self.dir), name])
-        with open(os.path.join(self.dir, UNDO), "w", encoding="utf-8") as f:
-            json.dump(self.done, f)
+        self.record(name, os.path.relpath(dst, self.dir))
         return os.path.relpath(dst, self.dir)
+
+    def record(self, name, rel_dst):
+        """Log a move (ours, or one Explorer did on our drag) so undo can put it back."""
+        self.done.append([rel_dst, name])
+        log = os.path.join(self.dir, UNDO)
+        if os.path.exists(log):
+            os.remove(log)                                         # hidden files refuse "w" on Windows
+        with open(log, "w", encoding="utf-8") as f:
+            json.dump(self.done, f)
+        _hide(log)
