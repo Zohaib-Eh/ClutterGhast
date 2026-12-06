@@ -209,3 +209,11 @@ def test_demo_cue_hushes_random_lines_and_camera_nagging(qapp, monkeypatch):
     assert g.speech[0] == "Now make a MESS."
     g.on_event({"type": "suspicious", "text": "not your desk"})
     assert g.speech[0] == "Now make a MESS."
+
+
+def test_demo_cue_stops_away_visit_from_starting_on_its_own(qapp, monkeypatch, tmp_path):
+    from cg import tidy
+    g, ov = _ghost(qapp, monkeypatch, 0, 100, demo=tidy.make_demo(str(tmp_path / "d")))
+    g.cue("Now make a MESS.")
+    g.tick()
+    assert g.plan is None and g.opened == []                # idle + tidy desk, but the script is in charge

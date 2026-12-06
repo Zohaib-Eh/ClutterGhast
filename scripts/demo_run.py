@@ -111,6 +111,7 @@ class Loopback:
 
 
 def main():
+    cue("Getting ready...")                 # first thing: the script is in charge, no tidying on its own
     loose = messy_folder()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     audio = Loopback(AUDIO)

@@ -250,7 +250,7 @@ class GhostOverlay(QWidget):
 
     def cue(self, text):
         """A line from the demo script: stays up, and hushes the ghost's own chatter for a while."""
-        self.quiet_until = time.monotonic() + 45
+        self.quiet_until = time.monotonic() + 120
         self.say(text, secs=6.0, voice=True)
 
     def say(self, text, secs=4.0, voice=False):
@@ -307,8 +307,8 @@ class GhostOverlay(QWidget):
             self.gpos = QPointF(self.gpos.x() + (hx - self.gpos.x()) * 0.08,
                                 self.gpos.y() + (hy - self.gpos.y()) * 0.08)
             mode = decide(self.level, idle, self.cfg.idle_s, self.away_done)
-            if self.anim[0] == "swap":
-                mode = "home"
+            if self.anim[0] == "swap" or (mode == "good_visit" and now < self.quiet_until):
+                mode = "home"                    # a demo script decides when to tidy, not the idle timer
             if mode == "good_visit":
                 self.away_done = True
                 self._away_visit()
