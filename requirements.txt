@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+httpx
+numpy
+opencv-python
+PyQt6
+pynput
+pytest
+# optional
+edge-tts
+ultralytics   # camera mode only (YOLOv8n)
