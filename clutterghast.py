@@ -85,7 +85,7 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
         s.start()
     servers[0].wait_ready()
     if state.ghost:
-        ghost.on_ghost(state.ghost)
+        ghost.load_now(state.ghost)          # no swap flash on every launch
     tidy.make_demo(cfg.demo_dir)
     pending = {"token": None, "t": 0}
 
@@ -133,7 +133,8 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
     bridge.hotkey.connect(on_key)
     hk = hotkeys.start(bridge.hotkey.emit)
     ghost.show()
-    ghost.say("Hello. I'm watching your desk.", voice=True)
+    name = (state.ghost or {}).get("name")
+    ghost.say(f"{name} is watching your desk." if name else "Hello. I'm watching your desk.", voice=True)
     if open_ui:
         webbrowser.open(f"http://127.0.0.1:{cfg.watcher_port}")
     print(f"Desk UI: http://127.0.0.1:{cfg.watcher_port}   Ctrl+Alt+Q to quit")

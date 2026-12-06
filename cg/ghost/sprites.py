@@ -22,6 +22,31 @@ def _strip(path):
     return [img.copy(0, 0, w, img.height()), img.copy(w, 0, w, img.height())]
 
 
+def _bbox(img, thresh=150):   # high: skips the soft floor shadow and glow
+    xs, ys = [], []
+    for y in range(img.height()):
+        for x in range(img.width()):
+            if img.pixelColor(x, y).alpha() > thresh:
+                xs.append(x); ys.append(y)
+    return (min(xs), min(ys), max(xs), max(ys)) if xs else None
+
+
+def trim(anims, pad=2):
+    """Crop the empty padding (and floor shadow) so the creature fills the drawn size.
+    One square crop for every frame, sized from the idle frames (attack/hit effects sit near the edges)."""
+    boxes = [b for f in anims["idle"] if (b := _bbox(f))]
+    if not boxes:
+        return anims
+    f0 = anims["idle"][0]
+    x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    side = min(max(x1 - x0, y1 - y0) + 1 + 2 * pad, f0.width(), f0.height())
+    cx, cy = (x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2
+    left = int(min(max(cx - side / 2, 0), f0.width() - side))
+    top = int(min(max(cy - side / 2, 0), f0.height() - side))
+    return {k: [f.copy(left, top, side, side) for f in v] for k, v in anims.items()}
+
+
 def load_species(species):
     """Bundled animations for a species: {idle, attack, hit, faint, drag: [2 frames]} or None."""
     s = str(species or "").strip().lower()
@@ -34,14 +59,14 @@ def load_species(species):
         if not fr:
             return None
         out[a] = fr
-    return out
+    return trim(out)
 
 
 def sheet_to_anims(frames):
     """A 4-frame battle sheet -> the same shape as load_species (one frame each; drag reuses attack)."""
     d = {a: [f] for a, f in zip(FRAMES, frames)}
     d["drag"] = d["attack"]
-    return d
+    return trim(d)
 
 
 def bundled_cry(species):

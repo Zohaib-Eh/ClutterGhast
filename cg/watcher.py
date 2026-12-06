@@ -17,6 +17,7 @@ from cg.notify import post_ghost_bg
 
 STATIC = os.path.join(ROOT, "static")
 SNAPS = os.path.join(DATA, "snapshots")
+GHOST_FILE = os.path.join(DATA, "ghost.json")   # last bonded ghost, so startup shows it straight away
 HAUNT_REPOST_S = 5.0       # re-tell your ghost its level, in case it missed a change
 
 
@@ -30,6 +31,12 @@ class State:
         self.valid = True
         self.reason = "ok"
         self.ghost = None          # bonded ghost dict from Ghost Duel
+        if cfg.player_id and os.path.exists(GHOST_FILE):
+            try:
+                with open(GHOST_FILE, encoding="utf-8") as f:
+                    self.ghost = json.load(f)
+            except (OSError, ValueError):
+                pass
         self.linked_name = ""
         self.error = ""
         self.calm = False
@@ -259,6 +266,12 @@ def set_ghost(state, g):
         return
     old = state.ghost
     state.ghost = g
+    try:
+        os.makedirs(os.path.dirname(GHOST_FILE), exist_ok=True)
+        with open(GHOST_FILE, "w", encoding="utf-8") as f:
+            json.dump(g, f)
+    except OSError:
+        pass
     post_ghost_bg("/ghost", g, state.cfg.ghost_port)
     if old and any(old.get(k) != g.get(k) for k in ("id", "species", "stage")):
         post_ghost_bg("/event", {"type": "bond_changed", "text": g.get("name", "")}, state.cfg.ghost_port)

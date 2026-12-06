@@ -75,7 +75,8 @@ class GhostOverlay(QWidget):
         self.resize(W, H)
         self.cfg = cfg
         self.sound = Sound()
-        self.anims = self._pix(sprites.sheet_to_anims(sprites.placeholder()))
+        # before linking: a wandering wisp from the pack (the drawn ghost is only a last resort)
+        self.anims = self._pix(sprites.load_species("glim") or sprites.sheet_to_anims(sprites.placeholder()))
         self.fx = ([], 0.0, 0.0)        # (frames, t0, duration): evolve / lost-soul effect
         self.fx_sheets = {n: [QPixmap.fromImage(i) for i in sprites.fx_frames(n)] for n in ("evolve", "lostsoul")}
         self.ghost = None               # bonded ghost dict
@@ -136,6 +137,17 @@ class GhostOverlay(QWidget):
             self.say("...I see you. Uncover the camera.", voice=True)
         elif t == "ok":
             self.suspicious = False
+
+    def load_now(self, g):
+        """Startup: show your linked ghost straight away, without the swap moment."""
+        anims = sprites.load_species(g.get("species"))
+        if not anims:
+            cached = os.path.join(sprites.CACHE, f"{g.get('species')}_{g.get('stage', 1)}.png")
+            frames = sprites.load_sheet(cached, self.cfg.frame_w, self.cfg.frame_h)
+            anims = sprites.sheet_to_anims(frames) if frames else None
+        if anims:
+            self.anims = self._pix(anims)
+        self.key, self.ghost = (g.get("id"), g.get("species"), g.get("stage")), g
 
     def on_ghost(self, g):
         """Bonded ghost from Ghost Duel. Download off-thread; swap on the Qt thread."""
@@ -389,7 +401,8 @@ class GhostOverlay(QWidget):
         p.drawEllipse(QPointF(cx, cy - SIZE / 2), SIZE * 0.9, SIZE * 0.9)
         # the ghost
         frame = self._frame(now)
-        w, h = SIZE * sx, SIZE * sy
+        grow = min(1.4, max(0.8, frame.width() / 46))   # stage 3 art is bigger than stage 1: keep that
+        w, h = SIZE * sx * grow, SIZE * sy * grow
         rect = QRectF(cx - w / 2, cy - h, w, h)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
         if lvl >= 4 and random.random() < (0.25 if lvl == 4 else 0.5):   # glitch ghosts
