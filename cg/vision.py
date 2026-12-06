@@ -83,6 +83,25 @@ def _load():
             _model_failed = True
 
 
+IGNORE = {0, 56, 57, 59, 60}    # COCO: person, chair, couch, bed, dining table
+
+
+def _norm(img):
+    g = cv2.cvtColor(cv2.resize(img, (160, 120), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    g = cv2.GaussianBlur(g, (9, 9), 0).astype(np.int16)
+    return g - int(np.median(g))                   # cancel lights / auto-exposure shifting everything
+
+
+def change_score(frame, ref):
+    """0..100: how much of the desk differs from your clean calibration shot. Catches what YOLO can't
+    name (tissues, paper, wrappers). 25% of the view changed = 100."""
+    if ref is None:
+        return 0.0
+    diff = np.abs(_norm(frame) - _norm(ref)).astype(np.uint8)
+    mask = cv2.morphologyEx((diff > 30).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    return float(min(100.0, mask.mean() * 400))
+
+
 def mess_score(frame):
     """0..100. YOLO: objects that aren't people, plus how much desk they cover."""
     if _model is None and not _model_failed and _loading():
@@ -90,10 +109,10 @@ def mess_score(frame):
     m = _model if _model is not None else _yolo()
     h, w = frame.shape[:2]
     if m is not None:
-        r = m.predict(frame, imgsz=480, conf=0.25, verbose=False)[0]
+        r = m.predict(frame, imgsz=480, conf=0.4, verbose=False)[0]
         count, area = 0, 0.0
         for cls, (x1, y1, x2, y2) in zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist()):
-            if int(cls) == 0:        # person: you are not clutter
+            if int(cls) in IGNORE:   # you, and the furniture the desk is made of
                 continue
             count += 1
             area += (x2 - x1) * (y2 - y1) / (w * h)

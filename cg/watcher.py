@@ -26,6 +26,7 @@ class State:
         self.mode = "camera" if cfg.camera else "mock"
         self.mock_score = 10.0
         self.score = 0.0
+        self.smoothed = False      # first camera reading is taken as is
         self.level = 0
         self.valid = True
         self.reason = "ok"
@@ -62,6 +63,7 @@ class State:
         eng = self.engine
         return {
             "score": round(self.score, 1), "level": self.level, "valid": self.valid,
+            "brightness": getattr(self, "brightness", None),
             "reason": self.reason, "mode": self.mode, "calm": self.calm,
             "total": eng.ledger.total() if eng else 0,
             "recent": eng.ledger.recent(10) if eng else [],
@@ -88,12 +90,17 @@ class State:
         frame = self.camera.read()
         if frame is None:
             return self.score, False, "camera offline", None
+        self.brightness = round(float(frame.mean()), 1)   # shown in the UI state: tune dark_thresh by it
         ok, reason = anticheat.check_frame(frame, self.ref, self.cfg)
         if not ok:
             return self.score, False, reason, frame
         score = vision.mess_score(frame)
         if score is None:
             return self.score, False, "warming up", frame
+        score = max(score, vision.change_score(frame, self.ref))   # anything new since calibration
+        if self.smoothed:                                  # YOLO flickers frame to frame: average ~5 s
+            score = self.score + (score - self.score) * SMOOTH
+        self.smoothed = True
         return score, True, "ok", frame
 
 
@@ -257,6 +264,9 @@ def link_desk(state, code):
         set_ghost(state, res["bonded_ghost"])     # Ghost Duel sends it with the link: show it now
     refresh_player(state)
     return res
+
+
+SMOOTH = 0.1     # per 0.5 s tick: a real change shows in a few seconds, a one-frame miss doesn't
 
 
 def soul_of(u):
