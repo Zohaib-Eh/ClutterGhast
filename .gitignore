@@ -1,0 +1,8 @@
+config.json
+data/
+.env
+__pycache__/
+*.pyc
+.superpowers/
+.pytest_cache/
+yolov8n.pt
