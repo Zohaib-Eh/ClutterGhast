@@ -9,7 +9,7 @@ from cg.watcher import State, make_app
 def test_notify_ghost_silent_when_down():
     t = time.time()
     post_ghost("/haunt", {"level": 3}, port=1)   # nothing listens on port 1
-    assert time.time() - t < 1.5
+    assert time.time() - t < 3.0     # Windows retries a refused connect ~2 s; callers run it on threads
 
 
 def test_mock_score_sets_score():
