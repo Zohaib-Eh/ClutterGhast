@@ -54,7 +54,8 @@ def test_camera_score_is_smoothed_not_jumpy(monkeypatch):
 def test_clutter_vocabulary_looks_for_tissues_and_ignores_you():
     from cg import vision
     assert {"tissue", "crumpled paper", "wrapper"} <= set(vision.CLUTTER)
-    assert vision.IGNORE == {vision.CLUTTER.index("person")}
+    assert vision.CLUTTER.index("person") in vision.IGNORE
+    assert vision.CLUTTER.index("tissue") in vision.SOFT and vision.SOFT_CONF < vision.HARD_CONF
 
 
 def test_one_app_page_frames_duel_logged_in_and_desk():

@@ -75,7 +75,9 @@ def _yolo():
 # YOLO-World: open vocabulary, so it can look for clutter COCO-trained YOLO has no class for.
 CLUTTER = ["tissue", "crumpled paper", "paper", "wrapper", "plastic bag", "cup", "mug", "bottle", "can",
            "plate", "food", "cable", "pen", "book", "clothes", "box", "snack packet", "person"]
-IGNORE = {CLUTTER.index("person")}           # you are not clutter
+IGNORE = {CLUTTER.index("person"), CLUTTER.index("book")}   # you; "book" = your laptop screen on camera
+SOFT = {CLUTTER.index(n) for n in ("tissue", "crumpled paper", "paper", "wrapper", "plastic bag", "snack packet")}
+SOFT_CONF, HARD_CONF = 0.06, 0.25   # YOLO-World is shy about tissues: trust it lower for soft clutter
 WORLD = os.path.join(ROOT, "clutter-world.pt")   # yolov8s-worldv2 with CLUTTER baked in (no CLIP at runtime)
 
 
@@ -123,13 +125,14 @@ def mess_score(frame):
     m = _model if _model is not None else _yolo()
     h, w = frame.shape[:2]
     if m is not None:
-        r = m.predict(frame, imgsz=640, conf=0.2, verbose=False)[0]
+        r = m.predict(frame, imgsz=640, conf=SOFT_CONF, verbose=False)[0]
         count, area = 0, 0.0
-        for cls, (x1, y1, x2, y2) in zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist()):
-            if int(cls) in IGNORE:
+        for cls, p, (x1, y1, x2, y2) in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
+            c = int(cls)
+            if c in IGNORE or (c not in SOFT and p < HARD_CONF):
                 continue
             count += 1
-            area += (x2 - x1) * (y2 - y1) / (w * h)
-        return float(min(100.0, 8 * count + 120 * min(area, 1.0)))
+            area += min(0.15, (x2 - x1) * (y2 - y1) / (w * h))   # one huge box can't max the score
+        return float(min(100.0, 12 * count + 150 * min(area, 1.0)))
     edges = cv2.Canny(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), 80, 160)
     return float(min(100.0, np.count_nonzero(edges) / edges.size * 600))

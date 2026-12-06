@@ -217,6 +217,15 @@ def make_app(state):
             raise HTTPException(e.status if e.status in (401, 404) else 502, msg)
         return {"ok": True, "name": res.get("name", "")}
 
+    @app.get("/api/frame.jpg")
+    def frame_jpg():
+        """What the camera sees right now (for tuning on site)."""
+        import cv2
+        from fastapi import Response
+        if state.frame is None:
+            raise HTTPException(404, "no camera frame")
+        return Response(cv2.imencode(".jpg", state.frame)[1].tobytes(), media_type="image/jpeg")
+
     @app.get("/app", response_class=HTMLResponse)
     def one_app():
         """Clutterghast + Ghost Duel in one window: tabs over two frames."""
