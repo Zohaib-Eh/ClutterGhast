@@ -13,7 +13,7 @@ import threading
 import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import (QColor, QCursor, QFont, QGuiApplication, QPainter, QPixmap,
+from PyQt6.QtGui import (QColor, QCursor, QFont, QFontMetricsF, QGuiApplication, QPainter, QPixmap,
                          QRadialGradient, QPen)
 from PyQt6.QtWidgets import QWidget
 
@@ -413,7 +413,8 @@ class GhostOverlay(QWidget):
         f = QFont("Palatino Linotype", 12)
         f.setItalic(True)
         p.setFont(f)
-        r = p.boundingRect(QRectF(0, 0, 260, 200), int(Qt.TextFlag.TextWordWrap), text)
+        # QFontMetricsF, not p.boundingRect: the latter comes back empty inside a widget paintEvent
+        r = QFontMetricsF(f).boundingRect(QRectF(0, 0, 240, 200), int(Qt.TextFlag.TextWordWrap), text)
         box = QRectF(cx - r.width() / 2 - 12, bottom - r.height() - 16, r.width() + 24, r.height() + 14)
         box.moveLeft(max(4, min(box.left(), W - box.width() - 4)))
         bg = QColor(WISP)

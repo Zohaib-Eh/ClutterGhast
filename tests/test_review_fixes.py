@@ -170,3 +170,17 @@ def test_tidy_and_working_stays_home(qapp, monkeypatch):
     g, _ = _ghost(qapp, monkeypatch, 1, 0.5)
     g.tick()
     assert g.plan is None
+
+
+def test_speech_bubble_has_text(qapp):
+    from cg.ghost import overlay
+    g = overlay.GhostOverlay(Config(path=""))
+    g.timer.stop(); g.show(); g.tick()
+    blank = g.grab().toImage()
+    g.say("You have been away... let me borrow this.")
+    img = g.grab().toImage()
+    dark = sum(1 for x in range(0, img.width(), 2) for y in range(0, img.height(), 2)
+               if img.pixelColor(x, y).alpha() > 200 and img.pixelColor(x, y).lightness() < 80)
+    dark0 = sum(1 for x in range(0, blank.width(), 2) for y in range(0, blank.height(), 2)
+                if blank.pixelColor(x, y).alpha() > 200 and blank.pixelColor(x, y).lightness() < 80)
+    assert dark - dark0 > 40          # navy text pixels inside the bubble
