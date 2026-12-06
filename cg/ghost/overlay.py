@@ -393,7 +393,7 @@ class GhostOverlay(QWidget):
         if self.plan or not job:
             return
         self.plan = ExplorerPlan(job, time.monotonic())
-        self.say("Watch this. Yank the mouse to stop me.", secs=2.5)
+        self.say("Watch this. Press Esc to stop me.", secs=2.5)
         p = self.plan
 
         def work():

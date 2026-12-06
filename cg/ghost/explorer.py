@@ -28,7 +28,7 @@ def _log(why):
     print(f"[explorer] {why}", file=sys.stderr, flush=True)
 LEFTDOWN, LEFTUP = 0x0002, 0x0004
 VK_ESCAPE, KEYUP = 0x1B, 0x0002
-BREAK_PX = 90          # physical px the user must move against us to cancel
+BREAK_PX = 30          # physical px the user must move against us to cancel (we re-set it every 16 ms)
 
 
 _holding = [False]                 # a mouse button is down on our behalf
@@ -222,7 +222,7 @@ class ExplorerTidy:
 
     # ------------------------------------------------------------ motion
     def _check_user(self):
-        if self.stop:
+        if self.stop or user32.GetAsyncKeyState(VK_ESCAPE) & 0x8000:     # Esc always stops it
             raise Cancelled()
         if self.last:
             x, y = cursor()

@@ -65,7 +65,7 @@ Quit with **Ctrl+Alt+Q**.
    `ClutterghastDemo` shortcut and drags every loose file into its folder in the real Explorer window.
    It only ever touches `~/ClutterghastDemo` (the folder with the `.clutterghast-demo` marker).
    Ctrl+Alt+U undoes it. Or press Ctrl+Alt+T (opens the folder), then Ctrl+Alt+T again (tidies it).
-   Yank the mouse, or press Ctrl+Alt+C, to stop it.
+   Press Esc (or Ctrl+Alt+C, or pull the mouse away) to stop it.
 6. To simulate a re-bond in Ghost Duel, run the command below. Your ghost swaps within 30 s.
    `curl -X POST localhost:8090/debug/bond -H "content-type: application/json" -d "{\"ghost_id\":\"g2\"}"`
 
