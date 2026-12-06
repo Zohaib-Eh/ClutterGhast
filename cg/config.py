@@ -23,7 +23,7 @@ class Config:
     level_bands: list = field(default_factory=lambda: [15, 30, 45, 60, 80])
     dark_thresh: float = 35.0            # mean gray below this = covered camera
     var_thresh: float = 150.0            # gray variance below this = blank wall
-    sim_thresh: float = 0.35             # similarity to calibration frame below this = not your desk
+    sim_thresh: float = 0.12             # similarity to calibration frame below this = not your desk
     watcher_port: int = 8000
     ghost_port: int = 8765
     path: str = field(default="", repr=False)

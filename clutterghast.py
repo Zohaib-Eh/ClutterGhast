@@ -79,7 +79,7 @@ def run_with_ghost(cfg, state, servers, shutdown, open_ui=True):
     bridge.haunt.connect(ghost.on_haunt)
     bridge.event.connect(ghost.on_event)
     bridge.ghost.connect(ghost.on_ghost)
-    bridge.say.connect(lambda t: ghost.say(t, voice=True))
+    bridge.say.connect(ghost.cue)                          # /say: demo cues win over random lines
     servers.insert(0, Server(ghost_app(bridge, cfg, lambda: ghost.level), cfg.ghost_port))
     for s in servers:
         s.start()

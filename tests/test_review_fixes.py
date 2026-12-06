@@ -199,3 +199,13 @@ def test_speech_bubble_has_text(qapp):
     dark0 = sum(1 for x in range(0, blank.width(), 2) for y in range(0, blank.height(), 2)
                 if blank.pixelColor(x, y).alpha() > 200 and blank.pixelColor(x, y).lightness() < 80)
     assert dark - dark0 > 40          # navy text pixels inside the bubble
+
+
+def test_demo_cue_hushes_random_lines_and_camera_nagging(qapp, monkeypatch):
+    g, ov = _ghost(qapp, monkeypatch, 4, 0.5)
+    g.cue("Now make a MESS.")
+    g.next_line = 0
+    g.tick()
+    assert g.speech[0] == "Now make a MESS."
+    g.on_event({"type": "suspicious", "text": "not your desk"})
+    assert g.speech[0] == "Now make a MESS."

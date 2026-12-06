@@ -140,6 +140,7 @@ class GhostOverlay(QWidget):
         self.last_set = None
         self.next_haunt = time.monotonic() + 6
         self.next_line = time.monotonic() + 20
+        self.quiet_until = 0.0          # a demo script is cueing: no random lines or camera nagging
         self.hit_until = 0.0
         self.speech = ("", 0.0)
         self.pops = []                  # (text, t0)
@@ -191,7 +192,8 @@ class GhostOverlay(QWidget):
             self.say(f"A Lost Soul found us! {name} joined your roster.", voice=True)
         elif t == "suspicious":
             self.suspicious = True
-            self.say("...I see you. Uncover the camera.", voice=True)
+            if time.monotonic() >= self.quiet_until:
+                self.say("...I see you. Uncover the camera.", voice=True)
         elif t == "ok":
             self.suspicious = False
 
@@ -245,6 +247,11 @@ class GhostOverlay(QWidget):
     @staticmethod
     def _pix(anims):
         return {k: [QPixmap.fromImage(i) for i in v] for k, v in anims.items()}
+
+    def cue(self, text):
+        """A line from the demo script: stays up, and hushes the ghost's own chatter for a while."""
+        self.quiet_until = time.monotonic() + 45
+        self.say(text, secs=6.0, voice=True)
 
     def say(self, text, secs=4.0, voice=False):
         self.speech = (text, time.monotonic() + secs)
@@ -310,7 +317,7 @@ class GhostOverlay(QWidget):
                                      tug=self.level == 4)
                 self.plan_began, self.last_set = False, None
                 self.sound.sfx("flicker")
-            if self.level >= 2 and now >= self.next_line:
+            if self.level >= 2 and now >= self.next_line and now >= self.quiet_until:
                 self.next_line = now + random.uniform(25, 40)
                 self.say(random.choice(LINES[min(self.level, 5)]), voice=self.level >= 4)
                 if self.level >= 5:
