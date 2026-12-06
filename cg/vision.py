@@ -129,10 +129,11 @@ def mess_score(frame):
         count, area = 0, 0.0
         for cls, p, (x1, y1, x2, y2) in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
             c = int(cls)
-            if c in IGNORE or (c not in SOFT and p < HARD_CONF):
-                continue
+            frac = (x2 - x1) * (y2 - y1) / (w * h)
+            if c in IGNORE or (c not in SOFT and p < HARD_CONF) or frac > 0.35:
+                continue                                         # >35% of frame = the desk itself, not clutter
             count += 1
-            area += min(0.15, (x2 - x1) * (y2 - y1) / (w * h))   # one huge box can't max the score
+            area += min(0.15, frac)                              # one huge box can't max the score
         return float(min(100.0, 12 * count + 150 * min(area, 1.0)))
     edges = cv2.Canny(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), 80, 160)
     return float(min(100.0, np.count_nonzero(edges) / edges.size * 600))
